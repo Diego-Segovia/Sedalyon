@@ -14,9 +14,13 @@ const transcript = document.getElementById('transcript');
 const terminalBody = document.getElementById('terminalBody');
 const slashMenu = document.getElementById('slashMenu');
 const statusLeft = document.getElementById('statusLeft');
+const hammer = document.getElementById('sedalyon-hammer');
 
 let filteredCommands = [];
 let selectedIndex = 0;
+
+let strikeCount = 0;
+const hammerBody = hammer.querySelector('#hammer-body');
 
 function appendMessage(text, type) {
     const el = document.createElement('div');
@@ -86,6 +90,57 @@ function renderSlashMenu(filter) {
         });
     });
 }
+
+function spawnGreekCoin(originEl) {
+    // Prevent duplicate overlays
+    if (document.querySelector('.coin-overlay')) return;
+
+    const rect = originEl.getBoundingClientRect();
+    const startX = (rect.left + rect.width / 2) - (window.innerWidth / 2);
+    const startY = (rect.top + rect.height / 2) - (window.innerHeight / 2);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'coin-overlay';
+
+    const coin = document.createElement('div');
+    coin.className = 'greek-coin';
+    coin.style.setProperty('--start-x', `${startX}px`);
+    coin.style.setProperty('--start-y', `${startY}px`);
+    coin.innerHTML = `
+        <div class="greek-coin-title">Cedalion</div>
+        <p class="greek-coin-text">
+            After the hunter Orion was blinded, he carried Cedalion on his shoulders to act as his eyes.
+            Cedalion guided him east toward the sun god Helios, whose rays restored Orion's sight.
+        </p>
+    `;
+
+    overlay.appendChild(coin);
+    document.body.appendChild(overlay);
+
+    // Dismiss on click (either on the coin or anywhere outside it)
+    overlay.addEventListener('click', () => {
+        if (overlay.classList.contains('is-closing')) return;
+        overlay.classList.add('is-closing');
+        overlay.addEventListener('animationend', () => overlay.remove(), { once: true });
+    });
+}
+
+hammer.addEventListener('click', () => {
+    if (hammer.classList.contains('is-striking')) return;
+
+    hammer.classList.add('is-striking');
+    strikeCount++;
+
+    if (strikeCount === 5) {
+        strikeCount = 0;
+        // Sync launch with the hammer impact frame (~44% of 0.54s)
+        setTimeout(() => spawnGreekCoin(hammer), 240);
+    }
+});
+
+hammerBody.addEventListener('animationend', () => {
+    hammer.classList.remove('is-striking');
+});
 
 input.addEventListener('input', () => {
     input.style.height = 'auto';

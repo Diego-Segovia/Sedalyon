@@ -13,7 +13,179 @@
 <body>
     <main class="terminal-body" id="terminalBody">
         <div class="banner">
-            <img src="/assets/logo.svg" alt="Sedalyon logo" width="38" height="48" />
+            <svg id="sedalyon-hammer" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" style="cursor: pointer; overflow: visible; transform: scaleX(-1);">
+                <defs>
+                    <!-- Primary Forged Titanium Face -->
+                    <linearGradient id="metal-main" x1="-17" y1="-43" x2="17" y2="-23" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#F1F5F9" />
+                        <stop offset="45%" stop-color="#94A3B8" />
+                        <stop offset="100%" stop-color="#334155" />
+                    </linearGradient>
+
+                    <!-- Dark Chamfered Steel (Depth & Bevels) -->
+                    <linearGradient id="metal-dark" x1="0" y1="-43" x2="0" y2="-23" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#64748B" />
+                        <stop offset="100%" stop-color="#1E293B" />
+                    </linearGradient>
+
+                    <!-- Armored Grip -->
+                    <linearGradient id="grip-dark" x1="-3" y1="-22" x2="3" y2="6" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#475569" />
+                        <stop offset="100%" stop-color="#0F172A" />
+                    </linearGradient>
+
+                    <!-- Molten Ore Core & Sparks -->
+                    <linearGradient id="molten-core" x1="0" y1="-39" x2="0" y2="-27" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#FEF08A" />
+                        <stop offset="50%" stop-color="#FF7A00" />
+                        <stop offset="100%" stop-color="#EA3800" />
+                    </linearGradient>
+
+                    <!-- Core Glow Filter -->
+                    <filter id="core-glow" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur stdDeviation="1.6" result="blur" />
+                        <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <style>
+                    #hammer-body {
+                        transform-origin: 18px 48px;
+                        transform: rotate(45deg);
+                        transition: filter 0.18s ease;
+                    }
+
+                    #sedalyon-hammer:hover #hammer-body {
+                        filter: drop-shadow(0 0 5px rgba(255, 122, 0, 0.4));
+                    }
+
+                    #impact-sparks {
+                        transform-origin: 50px 58px;
+                        opacity: 0;
+                    }
+
+                    #sedalyon-hammer.is-striking #hammer-body {
+                        animation: forge-strike 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+                    }
+
+                    #sedalyon-hammer.is-striking #impact-sparks {
+                        animation: spark-burst 0.54s ease-out forwards;
+                    }
+
+                    #sedalyon-hammer.is-striking #hammer-core {
+                        animation: core-surge 0.54s ease-out forwards;
+                    }
+
+                    @keyframes forge-strike {
+                        0% {
+                            transform: rotate(45deg);
+                        }
+
+                        24% {
+                            transform: rotate(14deg);
+                        }
+                        /* Wind up */
+                        44% {
+                            transform: rotate(82deg);
+                        }
+                        /* Heavy strike */
+                        55% {
+                            transform: rotate(74deg);
+                        }
+                        /* Recoil bounce */
+                        100% {
+                            transform: rotate(45deg);
+                        }
+                        /* Return to 45° stance */
+                    }
+
+                    @keyframes spark-burst {
+                        0%, 41% {
+                            opacity: 0;
+                            transform: scale(0.25);
+                        }
+
+                        47% {
+                            opacity: 1;
+                            transform: scale(1.1);
+                        }
+
+                        85%, 100% {
+                            opacity: 0;
+                            transform: scale(1.4);
+                        }
+                    }
+
+                    @keyframes core-surge {
+                        0%, 40% {
+                            filter: url(#core-glow) brightness(1);
+                        }
+
+                        46% {
+                            filter: url(#core-glow) brightness(1.85);
+                        }
+
+                        100% {
+                            filter: url(#core-glow) brightness(1);
+                        }
+                    }
+                </style>
+
+                <!-- Hammer Assembly (pivots at 18,48) -->
+                <g id="hammer-body">
+                    <g transform="translate(18, 48)">
+                        <!-- Tapered Armored Handle -->
+                        <path d="M -2.6 -22 L 2.6 -22 L 3.1 3 L 0 6.5 L -3.1 3 Z" fill="url(#grip-dark)" />
+
+                        <!-- Sleek Grip Ridges -->
+                        <g stroke="#94A3B8" stroke-width="1" stroke-opacity="0.45" stroke-linecap="round">
+                            <line x1="-2.4" y1="-15" x2="2.4" y2="-17.5" />
+                            <line x1="-2.6" y1="-10" x2="2.6" y2="-12.5" />
+                            <line x1="-2.8" y1="-5" x2="2.8" y2="-7.5" />
+                            <line x1="-2.9" y1="0" x2="2.9" y2="-2.5" />
+                        </g>
+
+                        <!-- Forged Neck Collar -->
+                        <path d="M -4.8 -23 L 4.8 -23 L 3.8 -19.5 L -3.8 -19.5 Z" fill="#64748B" />
+
+                        <!-- Pommel Accent -->
+                        <path d="M -3.1 3 L 3.1 3 L 0 6.5 Z" fill="#94A3B8" />
+
+                        <!-- Top Crest / Crown -->
+                        <path d="M -5.5 -43 L -3.2 -46 L 3.2 -46 L 5.5 -43 Z" fill="#CBD5E1" />
+
+                        <!-- Main Faceted Hammer Head -->
+                        <path d="M -12 -43 L 12 -43 L 17 -38 L 17 -28 L 12 -23 L -12 -23 L -17 -28 L -17 -38 Z" fill="url(#metal-main)" />
+
+                        <!-- Side Chamfer Bevels (3D Geometric Depth) -->
+                        <path d="M -17 -38 L -12 -43 L -12 -23 L -17 -28 Z" fill="url(#metal-dark)" />
+                        <path d="M 17 -38 L 12 -43 L 12 -23 L 17 -28 Z" fill="url(#metal-dark)" fill-opacity="0.8" />
+
+                        <!-- Upper Specular Edge & Lower Shadow -->
+                        <path d="M -12 -43 L 12 -43 L 10 -40.5 L -10 -40.5 Z" fill="#FFFFFF" fill-opacity="0.55" />
+                        <path d="M -12 -23 L 12 -23 L 10 -25.5 L -10 -25.5 Z" fill="#0F172A" fill-opacity="0.45" />
+
+                        <!-- Molten Forge Core & Energy Channels -->
+                        <g id="hammer-core" filter="url(#core-glow)">
+                            <line x1="-9.5" y1="-33" x2="-4.5" y2="-33" stroke="url(#molten-core)" stroke-width="1.3" stroke-linecap="round" />
+                            <line x1="4.5" y1="-33" x2="9.5" y2="-33" stroke="url(#molten-core)" stroke-width="1.3" stroke-linecap="round" />
+                            <path d="M 0 -38.5 L 4.8 -33 L 0 -27.5 L -4.8 -33 Z" fill="url(#molten-core)" />
+                            <path d="M 0 -36 L 2.2 -33 L 0 -30 L -2.2 -33 Z" fill="#FFFBEB" />
+                        </g>
+                    </g>
+                </g>
+
+                <!-- Impact Sparks (burst on click) -->
+                <g id="impact-sparks" stroke="url(#molten-core)" stroke-width="2" stroke-linecap="round">
+                    <line x1="53" y1="53" x2="61" y2="46" />
+                    <line x1="55" y1="58" x2="63" y2="57" />
+                    <line x1="49" y1="61" x2="44" y2="65" />
+                    <path d="M 59 42 Q 59 45 62 45 Q 59 45 59 48 Q 59 45 56 45 Q 59 45 59 42 Z" fill="#FEF08A" stroke="none" />
+                </g>
+            </svg>
             <div>
                 <div class="banner-title">Sedalyon</div>
                 <div class="banner-sub">M365 Copilot &amp; Roslyn workspace harness</div>
