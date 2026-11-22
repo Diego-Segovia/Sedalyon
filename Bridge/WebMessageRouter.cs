@@ -1,13 +1,14 @@
-﻿using Sedalyon.Services;
-using Microsoft.UI.Dispatching;
+﻿using Microsoft.UI.Dispatching;
 using Microsoft.Web.WebView2.Core;
+using Sedalyon.Services;
 using System.Text.Json;
 
 namespace Sedalyon.Bridge
 {
     public sealed class WebMessageRouter(
         ICopilotService copilotService,
-        DispatcherQueue dispatcher)
+        DispatcherQueue dispatcher,
+        Action onOpenCopilotWindow)
     {
         private CoreWebView2? _webView;
 
@@ -30,9 +31,16 @@ namespace Sedalyon.Bridge
                 if (typeProp.GetString() == "prompt" &&
                     root.TryGetProperty("text", out JsonElement textProp))
                 {
-                    string prompt = textProp.GetString() ?? string.Empty;
+                    string prompt = (textProp.GetString() ?? string.Empty).Trim();
                     if (string.IsNullOrWhiteSpace(prompt))
                         return;
+
+                    if (prompt.Equals("/copilot", StringComparison.OrdinalIgnoreCase))
+                    {
+                        dispatcher.TryEnqueue(() => onOpenCopilotWindow());
+                        PostMessage(new { type = "status", text = "Opened M365 Copilot window" });
+                        return;
+                    }
 
                     await HandlePromptAsync(prompt);
                 }

@@ -52,7 +52,6 @@
     <PropertyGroup> above to opt out.
   -->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Playwright" Version="1.65.1" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
 		<PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
@@ -81,6 +80,16 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <None Remove="CopilotHostWindow.xaml" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<Folder Include="wwwroot\Assets\" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Page Update="CopilotHostWindow.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </Page>
 	</ItemGroup>
 </Project>

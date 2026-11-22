@@ -1,6 +1,7 @@
 import { sendToHost, onHostMessage } from './bridge.js';
 
 const COMMANDS = [
+    { cmd: '/copilot', desc: 'Open the embedded M365 Copilot browser window' },
     { cmd: '/sln', desc: 'Load a local .sln into Roslyn MSBuildWorkspace' },
     { cmd: '/context', desc: 'Attach C# files or symbols to the next Copilot prompt' },
     { cmd: '/diff', desc: 'Preview pending Roslyn syntax tree changes' },
