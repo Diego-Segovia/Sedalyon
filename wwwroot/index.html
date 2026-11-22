@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sedalyon</title>
+    <link rel="stylesheet" href="/css/theme.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/atom-one-dark.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+</head>
+<body>
+    <main class="terminal-body" id="terminalBody">
+        <div class="banner">
+            <img src="/assets/logo.svg" alt="Sedalyon logo" width="38" height="48" />
+            <div>
+                <div class="banner-title">Sedalyon</div>
+                <div class="banner-sub">M365 Copilot &amp; Roslyn workspace harness</div>
+            </div>
+        </div>
+
+        <div class="hints">
+            <div>Type / to browse Roslyn &amp; Copilot commands</div>
+            <div>Type a message to prompt M365 Copilot</div>
+        </div>
+
+        <div class="transcript" id="transcript"></div>
+    </main>
+
+    <section class="prompt-container">
+        <div class="slash-menu" id="slashMenu"></div>
+
+        <div class="prompt-box">
+            <span class="prompt-chevron">&gt;</span>
+            <textarea id="promptInput"
+                      class="prompt-input"
+                      rows="1"
+                      placeholder="Type a message or / for commands..."
+                      autofocus></textarea>
+        </div>
+
+        <div class="status-bar">
+            <span id="statusLeft">No solution loaded &middot; Copilot ready</span>
+            <span>Type / for commands</span>
+        </div>
+    </section>
+
+    <script type="module" src="/js/app.js"></script>
+</body>
+</html>

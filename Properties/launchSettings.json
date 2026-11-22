@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Sedalyon (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Sedalyon (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

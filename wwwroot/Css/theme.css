@@ -1,0 +1,41 @@
+:root {
+    --bg: #1b1b22;
+    --bg-elevated: #22222b;
+    --border: #4a4a57;
+    --border-subtle: #2e2e38;
+    --text: #e2e2e9;
+    --text-muted: #8b8b9e;
+    --accent: #d97757;
+    --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.55;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border-subtle);
+    border-radius: 4px;
+}

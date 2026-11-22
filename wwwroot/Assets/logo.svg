@@ -1,0 +1,59 @@
+<svg width="38" height="48" viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sedalyon logo">
+                <defs>
+                    <linearGradient id="maskLight" x1="30" y1="8" x2="78" y2="120" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#c026d3" />
+                        <stop offset="50%" stop-color="#9333ea" />
+                        <stop offset="100%" stop-color="#6b21a8" />
+                    </linearGradient>
+                    <linearGradient id="maskDark" x1="20" y1="12" x2="55" y2="124" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7e22ce" />
+                        <stop offset="60%" stop-color="#581c87" />
+                        <stop offset="100%" stop-color="#3b0764" />
+                    </linearGradient>
+                    <linearGradient id="ridgeHighlight" x1="50" y1="58" x2="50" y2="124" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#f0abfc" stop-opacity="0.85" />
+                        <stop offset="100%" stop-color="#a855f7" stop-opacity="0.15" />
+                    </linearGradient>
+                    <radialGradient id="eyeSocket" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#27272f" />
+                        <stop offset="70%" stop-color="#141419" />
+                        <stop offset="100%" stop-color="#09090c" />
+                    </radialGradient>
+                    <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#ff9a3c" />
+                        <stop offset="55%" stop-color="#ff3b1f" />
+                        <stop offset="100%" stop-color="#b91c1c" stop-opacity="0" />
+                    </radialGradient>
+                </defs>
+
+                <!-- Upper sculpted brow / crown -->
+                <path d="M32 13 C44 6 62 7 72 14 C79 20 83 31 82 42 L74 47 L64 34 L50 26 L35 34 L29 24 Z" fill="url(#maskLight)" />
+                <!-- Crown facet shadows -->
+                <path d="M35 15 L47 11 L43 22 L33 25 Z" fill="#4c1d95" opacity="0.7" />
+                <path d="M55 11 L69 16 L66 25 L54 21 Z" fill="#4c1d95" opacity="0.55" />
+                <path d="M68 26 L78 29 L76 37 L65 33 Z" fill="#4c1d95" opacity="0.65" />
+                <!-- Central brow peak -->
+                <path d="M50 16 L63 32 L50 27 L37 32 Z" fill="#d946ef" opacity="0.75" />
+
+                <!-- Left cheek spike -->
+                <path d="M38 55 Q26 57 17 51 Q23 63 36 67 Z" fill="url(#maskDark)" />
+
+                <!-- Right cheek crescent hook -->
+                <path d="M63 45 C78 45 85 59 71 77 C75 64 70 58 60 63 Z" fill="url(#maskLight)" />
+
+                <!-- Recessed dark eye socket -->
+                <circle cx="50" cy="46" r="15.5" fill="url(#eyeSocket)" stroke="#4c1d95" stroke-width="1.5" />
+                <!-- Glowing red-orange ghoul eye -->
+                <circle cx="50" cy="46" r="9.5" fill="url(#eyeGlow)" />
+                <circle cx="50" cy="46" r="6.2" fill="#ef4444" />
+                <circle cx="50" cy="46" r="4.2" fill="#f97316" />
+                <circle cx="50" cy="46" r="2.1" fill="#2b0804" />
+                <circle cx="53.4" cy="43.2" r="1.4" fill="#ffffff" />
+
+                <!-- Long pointed beak (left shaded facet) -->
+                <path d="M50 57 L35 65 L40 75 L46 108 L44 115 L50 126 Z" fill="url(#maskDark)" />
+                <!-- Long pointed beak (right lit facet) -->
+                <path d="M50 57 L65 65 L60 75 L54 108 L56 115 L50 126 Z" fill="url(#maskLight)" />
+                <!-- Sharp center ridge highlight -->
+                <path d="M50 57 L53.5 66 L51.2 114 L50 126 Z" fill="url(#ridgeHighlight)" />
+            </svg>
