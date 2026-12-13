@@ -1,4 +1,6 @@
-﻿using System.Text.Json;
+﻿using Sedalyon.Models;
+using System.Diagnostics;
+using System.Text.Json;
 
 namespace Sedalyon.Services.Copilot;
 
@@ -8,13 +10,15 @@ public static class CopilotSignalRParser
 
     public static IEnumerable<FrameResult> ParsePayload(string payloadData)
     {
-        // SignalR batches JSON frames separated by 0x1E (Record Separator)
-        string[] segments = payloadData.Split('\u001e', StringSplitOptions.RemoveEmptyEntries);
+        Debug.WriteLine($"[PAYLOAD]:{payloadData}");
+        string[] segments = payloadData.Split(GlobalConstants.SingalRRecordSeparator, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (string segment in segments)
         {
             if (TryParseFrame(segment, out FrameResult result))
+            {
                 yield return result;
+            }
         }
     }
 
@@ -29,13 +33,17 @@ public static class CopilotSignalRParser
 
             if (!root.TryGetProperty("type", out JsonElement typeProp) ||
                 typeProp.ValueKind != JsonValueKind.Number)
+            {
                 return false;
+            }
 
             int signalRType = typeProp.GetInt32();
 
             // 6 = SignalR ping/keepalive
             if (signalRType == 6)
+            {
                 return false;
+            }
 
             string? markdown = null;
 
@@ -76,7 +84,9 @@ public static class CopilotSignalRParser
     {
         if (!container.TryGetProperty("messages", out JsonElement messages) ||
             messages.ValueKind != JsonValueKind.Array)
+        {
             return null;
+        }
 
         string? latestText = null;
 
@@ -84,7 +94,9 @@ public static class CopilotSignalRParser
         {
             if (!msg.TryGetProperty("author", out JsonElement authorProp) ||
                 !string.Equals(authorProp.GetString(), "bot", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             // Skip internal tool/search/card messages; keep standard chat replies
             if (msg.TryGetProperty("messageType", out JsonElement msgTypeProp))
@@ -92,14 +104,18 @@ public static class CopilotSignalRParser
                 string? msgType = msgTypeProp.GetString();
                 if (!string.IsNullOrEmpty(msgType) &&
                     !string.Equals(msgType, "Chat", StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
             }
 
             if (msg.TryGetProperty("text", out JsonElement textProp))
             {
                 string? text = textProp.GetString();
                 if (!string.IsNullOrWhiteSpace(text))
+                {
                     latestText = text;
+                }
             }
         }
 

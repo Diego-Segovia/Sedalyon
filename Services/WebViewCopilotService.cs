@@ -1,4 +1,5 @@
 ﻿using Microsoft.Web.WebView2.Core;
+using Sedalyon.Models;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -59,7 +60,8 @@ public sealed class WebViewCopilotService : ICopilotService
                     return;
 
                 string? rawPayload = dataProp.GetString();
-                if (string.IsNullOrEmpty(rawPayload) || !rawPayload.Contains('\u001e'))
+
+                if (string.IsNullOrEmpty(rawPayload) || !rawPayload.Contains(GlobalConstants.SingalRRecordSeparator))
                     return;
 
                 foreach (CopilotSignalRParser.FrameResult frame in CopilotSignalRParser.ParsePayload(rawPayload))
@@ -190,6 +192,8 @@ public sealed class WebViewCopilotService : ICopilotService
                 clickCount = 1
             });
 
+            await ClearFocusedEditorAsync(webView, ct);
+
             await webView.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseDown);
             await webView.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseUp);
             await Task.Delay(100, ct);
@@ -209,8 +213,7 @@ public sealed class WebViewCopilotService : ICopilotService
             })()
             """;
 
-            string editorText = JsonSerializer.Deserialize<string>(
-                await webView.ExecuteScriptAsync(verifyScript)) ?? string.Empty;
+            string editorText = JsonSerializer.Deserialize<string>(await webView.ExecuteScriptAsync(verifyScript)) ?? string.Empty;
 
             if (!editorText.Contains(prompt, StringComparison.Ordinal))
             {
@@ -282,6 +285,33 @@ public sealed class WebViewCopilotService : ICopilotService
         {
             await webView.CallDevToolsProtocolMethodAsync("Emulation.setFocusEmulationEnabled", """{"enabled":false}""");
         }
+    }
+
+    private static async Task ClearFocusedEditorAsync(CoreWebView2 webView, CancellationToken ct)
+    {
+        // modifiers: 2 = Ctrl. Passing commands: ["selectAll"] ensures Blink executes
+        // SelectAll reliably even when the WebView2 window is unfocused or hidden.
+        const string selectAllDown = """
+        {"type":"keyDown","modifiers":2,"key":"a","code":"KeyA","windowsVirtualKeyCode":65,"nativeVirtualKeyCode":65,"commands":["selectAll"]}
+        """;
+        const string selectAllUp = """
+        {"type":"keyUp","modifiers":2,"key":"a","code":"KeyA","windowsVirtualKeyCode":65,"nativeVirtualKeyCode":65}
+        """;
+
+        const string backspaceDown = """
+        {"type":"keyDown","key":"Backspace","code":"Backspace","windowsVirtualKeyCode":8,"nativeVirtualKeyCode":8}
+        """;
+        const string backspaceUp = """
+        {"type":"keyUp","key":"Backspace","code":"Backspace","windowsVirtualKeyCode":8,"nativeVirtualKeyCode":8}
+        """;
+
+        await webView.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", selectAllDown);
+        await webView.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", selectAllUp);
+        await webView.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", backspaceDown);
+        await webView.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", backspaceUp);
+
+        // Give Lexical one tick to reconcile the empty EditorState before Input.insertText
+        await Task.Delay(50, ct);
     }
 
     private static async Task DispatchClickAsync(CoreWebView2 webView, double x, double y)

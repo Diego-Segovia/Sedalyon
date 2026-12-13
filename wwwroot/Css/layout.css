@@ -57,6 +57,14 @@
     gap: 10px;
 }
 
+.msg-edits {
+    display: block;
+    white-space: pre;
+    font-family: inherit;
+    color: var(--text-muted);
+    border-left-color: var(--accent);
+}
+
 .msg-thinking {
     color: var(--text-muted);
     font-style: italic;

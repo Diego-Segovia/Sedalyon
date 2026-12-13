@@ -2,6 +2,8 @@ import { sendToHost, onHostMessage } from './bridge.js';
 
 const COMMANDS = [
     { cmd: '/copilot', desc: 'Open the embedded M365 Copilot browser window' },
+    { cmd: '/contract', desc: 'Teach Copilot the Sedalyon code-block contract (add "show" to print it)' },
+    { cmd: '/raw', desc: 'Show the last Copilot reply as raw markdown, unrendered' },
     { cmd: '/sln', desc: 'Load a local .sln into Roslyn MSBuildWorkspace' },
     { cmd: '/context', desc: 'Attach C# files or symbols to the next Copilot prompt' },
     { cmd: '/diff', desc: 'Preview pending Roslyn syntax tree changes' },
@@ -262,6 +264,18 @@ function appendMarkdownReply(markdown) {
     terminalBody.scrollTop = terminalBody.scrollHeight;
 }
 
+function appendEditSummary(blocks, problems) {
+    const container = document.createElement('div');
+    container.className = 'msg-system msg-edits';
+
+    const lines = blocks.map((b) => `${b.op.padEnd(7)} ${b.file ?? '(locate via Roslyn)'}`);
+    problems.forEach((p) => lines.push(`warning ${p}`));
+
+    container.textContent = `Sedalyon edits detected (${blocks.length}):\n${lines.join('\n')}`;
+    transcript.appendChild(container);
+    terminalBody.scrollTop = terminalBody.scrollHeight;
+}
+
 onHostMessage((msg) => {
     switch (msg.type) {
         case 'busy':
@@ -271,6 +285,10 @@ onHostMessage((msg) => {
         case 'reply':
             setThinking(false);
             appendMarkdownReply(msg.markdown ?? msg.text ?? '');
+            break;
+
+        case 'edits':
+            appendEditSummary(msg.blocks ?? [], msg.problems ?? []);
             break;
 
         case 'status':

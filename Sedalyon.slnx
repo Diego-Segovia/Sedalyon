@@ -10,4 +10,6 @@
     <Platform Solution="*|x86" Project="x86" />
     <Deploy />
   </Project>
+  <Project Path="Sedalyon.Core/Sedalyon.Core.csproj" />
+  <Project Path="Sedalyon.Core.Tests/Sedalyon.Core.Tests.csproj" />
 </Solution>

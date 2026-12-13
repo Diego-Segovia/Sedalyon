@@ -16,7 +16,13 @@
 		<EnableMsixTooling>true</EnableMsixTooling>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<!-- Sibling projects live under the repo root; keep the WinUI project from globbing their sources. -->
+		<DefaultItemExcludes>$(DefaultItemExcludes);Sedalyon.Core\**;Sedalyon.Core.Tests\**</DefaultItemExcludes>
 	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="Sedalyon.Core\Sedalyon.Core.csproj" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<Content Include="Assets\SplashScreen.scale-200.png" />
