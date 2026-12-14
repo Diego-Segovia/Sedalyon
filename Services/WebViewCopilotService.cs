@@ -5,13 +5,27 @@ using System.Text.Json;
 
 namespace Sedalyon.Services.Copilot;
 
-public sealed class WebViewCopilotService : ICopilotService
+public sealed partial class WebViewCopilotService : ICopilotService
 {
     private const string CopilotUrl = "https://m365.cloud.microsoft/chat";
 
     private readonly SemaphoreSlim _lock = new(1, 1);
     private CoreWebView2? _coreWebView;
     private CoreWebView2DevToolsProtocolEventReceiver? _wsReceiver;
+    private int _probeVersion;
+
+    public CopilotState State { get; private set; } = CopilotState.Starting;
+    public string? StateDetail { get; private set; }
+    public event Action<CopilotState, string?>? StateChanged;
+
+    private void SetState(CopilotState state, string? detail = null)
+    {
+        if (State == state && StateDetail == detail)
+            return;
+        State = state;
+        StateDetail = detail;
+        StateChanged?.Invoke(state, detail);
+    }
 
     public async Task InitializeAsync(CoreWebView2 coreWebView)
     {
@@ -19,8 +33,83 @@ public sealed class WebViewCopilotService : ICopilotService
         await _coreWebView.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
         _wsReceiver = _coreWebView.GetDevToolsProtocolEventReceiver("Network.webSocketFrameReceived");
 
+        await InitializeModelWatchAsync(_coreWebView);
+
+        // Top-level navigations only: switching chats inside Copilot uses the history API and fires neither.
+        _coreWebView.NavigationStarting += (_, e) =>
+        {
+            if (State != CopilotState.Busy)
+                SetState(IsSignInPage(e.Uri) ? CopilotState.SigningIn : CopilotState.Loading);
+        };
+        _coreWebView.NavigationCompleted += (sender, e) =>
+        {
+            if (State == CopilotState.Busy)
+                return;
+            if (IsSignInPage(_coreWebView.Source))
+                SetState(CopilotState.SigningIn);
+            else if (!e.IsSuccess)
+                SetState(CopilotState.Unavailable, $"The Copilot page did not load ({e.WebErrorStatus}).");
+            else
+                _ = ProbeReadyAsync();
+        };
+
+        SetState(CopilotState.Loading);
         _coreWebView.Navigate(CopilotUrl);
     }
+
+    /// <summary>
+    /// Polls for the chat box: Copilot is Ready only once it is on the page. A newer probe or a running
+    /// prompt cancels an older probe.
+    /// </summary>
+    private async Task ProbeReadyAsync()
+    {
+        if (_coreWebView is null)
+            return;
+
+        int version = ++_probeVersion;
+        const string editorPresent =
+            """!!document.querySelector('#m365-chat-editor-target-element, [contenteditable="true"][role="textbox"]')""";
+
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.Elapsed < TimeSpan.FromSeconds(45))
+        {
+            if (version != _probeVersion || State == CopilotState.Busy)
+                return;
+            if (IsSignInPage(_coreWebView.Source))
+            {
+                SetState(CopilotState.SigningIn);
+                return;
+            }
+
+            try
+            {
+                if (await _coreWebView.ExecuteScriptAsync(editorPresent) == "true")
+                {
+                    if (version == _probeVersion && State != CopilotState.Busy)
+                        SetState(CopilotState.Ready);
+                    // The page's watcher reports the model too; this covers it not having run yet.
+                    await RefreshModelAsync();
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                // The page is mid-navigation; try again.
+            }
+
+            if (State != CopilotState.Loading)
+                SetState(CopilotState.Loading);
+            await Task.Delay(500);
+        }
+
+        if (version == _probeVersion && State != CopilotState.Busy)
+            SetState(CopilotState.Unavailable, "The Copilot chat box did not appear. Run /copilot to check the page; you may need to sign in.");
+    }
+
+    private static bool IsSignInPage(string? url) =>
+        url is not null &&
+        (url.Contains("login.microsoftonline.com", StringComparison.OrdinalIgnoreCase) ||
+         url.Contains("login.live.com", StringComparison.OrdinalIgnoreCase));
 
     public async Task<string> SendPromptAsync(
         string prompt,
@@ -31,15 +120,18 @@ public sealed class WebViewCopilotService : ICopilotService
             throw new InvalidOperationException("Copilot WebView2 has not been initialized.");
 
         await _lock.WaitAsync(cancellationToken);
+        bool succeeded = false;
         try
         {
+            SetState(CopilotState.Busy);
+
             if (!IsOnCopilotDomain(_coreWebView.Source))
             {
-                onStatus?.Invoke("Navigating to M365 Copilot...");
+                onStatus?.Invoke("Opening M365 Copilot");
                 _coreWebView.Navigate(CopilotUrl);
             }
 
-            onStatus?.Invoke("Waiting for Copilot editor...");
+            onStatus?.Invoke("Waiting for the Copilot chat box");
             await WaitForEditorAndFocusAsync(_coreWebView, cancellationToken);
 
             TaskCompletionSource<string> replyTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -82,10 +174,10 @@ public sealed class WebViewCopilotService : ICopilotService
 
             try
             {
-                onStatus?.Invoke("Sending prompt...");
+                onStatus?.Invoke($"Typing the prompt into Copilot ({prompt.Length:N0} chars)");
                 await InjectAndSendPromptAsync(_coreWebView, prompt, cancellationToken);
 
-                onStatus?.Invoke("Waiting for Copilot stream...");
+                onStatus?.Invoke("Copilot is writing a reply");
 
                 using CancellationTokenSource timeoutCts =
                     CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -94,7 +186,7 @@ public sealed class WebViewCopilotService : ICopilotService
                 using (timeoutCts.Token.Register(() => replyTcs.TrySetCanceled(timeoutCts.Token)))
                 {
                     string markdown = await replyTcs.Task;
-                    onStatus?.Invoke("Copilot ready");
+                    succeeded = true;
                     return markdown;
                 }
             }
@@ -106,6 +198,16 @@ public sealed class WebViewCopilotService : ICopilotService
         finally
         {
             _lock.Release();
+            if (succeeded)
+            {
+                SetState(CopilotState.Ready);
+            }
+            else
+            {
+                // The page may still be fine (e.g. a timeout); the probe turns it back to Ready if the chat box is there.
+                SetState(CopilotState.Loading);
+                _ = ProbeReadyAsync();
+            }
         }
     }
 

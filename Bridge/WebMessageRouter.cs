@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.Web.WebView2.Core;
 using Sedalyon.Core.Changes;
+using Sedalyon.Core.Copilot;
 using Sedalyon.Core.Protocol;
 using Sedalyon.Core.Workspace;
 using Sedalyon.Services;
@@ -33,7 +34,195 @@ namespace Sedalyon.Bridge
         {
             _webView = webView;
             _webView.WebMessageReceived += OnWebMessageReceived;
+            copilotService.StateChanged += (state, _) =>
+            {
+                PostCopilotState();
+                if (state == CopilotState.Ready)
+                    ApplyDefaultModelOnce();
+            };
+            copilotService.ModelChanged += (model, chatChanged) =>
+            {
+                PostModel();
+                if (chatChanged)
+                    PostMessage(new { type = "status", text = $"Switched chat · model {model ?? "unknown"}" });
+            };
         }
+
+        private void PostModel() => PostMessage(new { type = "model", model = copilotService.CurrentModel });
+
+        /// <summary>
+        /// /model lists Copilot's models with the current one marked; /model NAME or NUMBER switches the
+        /// current chat to it. The list is read from the page's own picker, so new models show up by themselves.
+        /// </summary>
+        private async Task HandleModelCommandAsync(string argument)
+        {
+            if (string.IsNullOrWhiteSpace(argument))
+            {
+                BeginBusy("Reading Copilot's model list");
+                IReadOnlyList<CopilotModel> models;
+                try
+                {
+                    models = await copilotService.GetModelsAsync();
+                }
+                finally
+                {
+                    EndBusy();
+                }
+
+                StringBuilder md = new();
+                md.Append($"Current model: **{copilotService.CurrentModel ?? models.FirstOrDefault(m => m.IsCurrent)?.Name ?? "unknown"}**\n\n");
+                for (int i = 0; i < models.Count; i++)
+                {
+                    CopilotModel m = models[i];
+                    md.Append($"{i + 1}. {(m.IsCurrent ? $"**{m.Name}** (current)" : m.Name)}");
+                    if (m.Description is not null)
+                        md.Append($": {m.Description}");
+                    md.Append('\n');
+                }
+                md.Append("\nSwitch with `/model NAME` or `/model NUMBER`, e.g. `/model think`. It applies to the current chat.");
+                PostMessage(new { type = "reply", markdown = md.ToString() });
+                return;
+            }
+
+            IReadOnlyList<CopilotModel> known = copilotService.KnownModels;
+            CopilotModel? target = CopilotModelMatcher.Match(known, argument, out string? error);
+            if (target is null)
+            {
+                // Not read yet, or read before Copilot's list changed: read the picker, then match again.
+                BeginBusy("Reading Copilot's model list");
+                try
+                {
+                    known = await copilotService.GetModelsAsync();
+                }
+                finally
+                {
+                    EndBusy();
+                }
+                target = CopilotModelMatcher.Match(known, argument, out error);
+            }
+
+            if (target is null)
+            {
+                PostMessage(new { type = "reply", text = error ?? "No such model." });
+                return;
+            }
+
+            if (string.Equals(copilotService.CurrentModel, target.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                PostMessage(new { type = "reply", text = $"Copilot is already using {target.Name}.{RememberModel(target)}" });
+                return;
+            }
+
+            BeginBusy($"Switching Copilot to {target.Name}");
+            try
+            {
+                await copilotService.SelectModelAsync(target);
+            }
+            finally
+            {
+                EndBusy();
+            }
+            PostMessage(new { type = "reply", text = $"Copilot now uses {target.Name} for this chat.{RememberModel(target)}" });
+        }
+
+        /// <summary>With AutoSetModel on, saves a /model choice as the startup default.</summary>
+        /// <returns>A sentence to add to the reply, or "" when nothing was saved.</returns>
+        private string RememberModel(CopilotModel model)
+        {
+            if (!_settings.AutoSetModel)
+                return "";
+            if (_settings.DefaultModel?.Id != model.Id || _settings.DefaultModel.Name != model.Name)
+            {
+                _settings.DefaultModel = new SavedModel(model.Id, model.Name);
+                SaveSettings();
+            }
+            return $" Saved as your default model: Sedalyon selects it when it starts (/settings autosetmodel off to stop).";
+        }
+
+        private bool _defaultModelApplied;
+
+        /// <summary>
+        /// Once per run, the first time Copilot is ready: switches to the saved default model if AutoSetModel
+        /// is on. Later chats are left alone, since an existing chat keeps the model it was started with.
+        /// </summary>
+        private async void ApplyDefaultModelOnce()
+        {
+            if (_defaultModelApplied || copilotService.State != CopilotState.Ready)
+                return;
+            _defaultModelApplied = true;
+
+            SavedModel? saved = _settings.DefaultModel;
+            if (!_settings.AutoSetModel || saved is null)
+                return;
+
+            try
+            {
+                // The page's watcher may not have reported yet; give it a moment so a no-op is quiet.
+                await Task.Delay(1000);
+                if (string.Equals(copilotService.CurrentModel, saved.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    PostMessage(new { type = "status", text = $"Default model {saved.Name} already selected" });
+                    return;
+                }
+
+                BeginBusy($"Selecting your default Copilot model, {saved.Name}");
+                try
+                {
+                    IReadOnlyList<CopilotModel> models = await copilotService.GetModelsAsync();
+                    CopilotModel? target = models.FirstOrDefault(m => m.Id == saved.Id)
+                        ?? models.FirstOrDefault(m => string.Equals(m.Name, saved.Name, StringComparison.OrdinalIgnoreCase));
+                    if (target is null)
+                    {
+                        PostMessage(new
+                        {
+                            type = "reply",
+                            text = $"[Warning] Your default model {saved.Name} is no longer in Copilot's list ({string.Join(", ", models.Select(m => m.Name))}). Pick another with /model."
+                        });
+                        return;
+                    }
+                    if (!target.IsCurrent)
+                        await copilotService.SelectModelAsync(target);
+                }
+                finally
+                {
+                    EndBusy();
+                }
+                PostMessage(new { type = "status", text = $"Selected your default model, {saved.Name}" });
+            }
+            catch (Exception ex)
+            {
+                PostMessage(new { type = "reply", text = $"[Warning] Could not select your default model {saved.Name}: {ex.Message}" });
+            }
+        }
+
+        // ---------------------------------------------------------------- status bar and busy indicator
+
+        /// <summary>The status bar's Copilot dot: green only when a prompt can be sent right now.</summary>
+        private void PostCopilotState() => PostMessage(new
+        {
+            type = "copilot",
+            state = JsonNamingPolicy.CamelCase.ConvertName(copilotService.State.ToString()),
+            detail = copilotService.StateDetail
+        });
+
+        /// <param name="state">none, loading, ready or error.</param>
+        private void PostSolutionState(string state, string? text = null) => PostMessage(new { type = "solution", state, text });
+
+        private void PostSolutionState()
+        {
+            if (workspace.IsLoaded)
+                PostSolutionState("ready", Path.GetFileName(workspace.SolutionPath));
+            else
+                PostSolutionState("none");
+        }
+
+        /// <summary>Shows the animated busy line with what is happening, e.g. "Loading Foo.sln".</summary>
+        private void BeginBusy(string text) => PostMessage(new { type = "busy", value = true, text });
+
+        /// <summary>Updates the busy line's text while it is showing.</summary>
+        private void Progress(string text) => PostMessage(new { type = "progress", text });
+
+        private void EndBusy() => PostMessage(new { type = "busy", value = false });
 
         private async void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
         {
@@ -70,8 +259,9 @@ namespace Sedalyon.Bridge
             }
             catch (Exception ex)
             {
+                EndBusy();
                 PostMessage(new { type = "reply", text = $"[Error] {ex.Message}" });
-                PostMessage(new { type = "status", text = "Error occurred · Copilot ready" });
+                PostMessage(new { type = "status", text = "The last command failed; see the transcript" });
             }
         }
 
@@ -135,6 +325,10 @@ namespace Sedalyon.Bridge
                     await RetryFailedAsync();
                     break;
 
+                case "/model":
+                    await HandleModelCommandAsync(argument);
+                    break;
+
                 default:
                     PostMessage(new { type = "reply", text = $"{command} is not implemented yet." });
                     break;
@@ -143,7 +337,7 @@ namespace Sedalyon.Bridge
 
         private async Task SendContractAsync()
         {
-            string markdown = await SendToCopilotAsync(SedalyonContract.Text);
+            string markdown = await SendToCopilotAsync(SedalyonContract.Text, $"Teaching Copilot the Sedalyon contract v{SedalyonContract.Version}");
             EditBlockParseResult parsed = EditBlockParser.Parse(markdown);
 
             PostMessage(new { type = "reply", markdown });
@@ -153,14 +347,14 @@ namespace Sedalyon.Bridge
             {
                 type = "status",
                 text = SedalyonContract.IsHandshakeValid(parsed)
-                    ? $"Contract v{SedalyonContract.Version} accepted · Copilot ready"
+                    ? $"Contract v{SedalyonContract.Version} accepted"
                     : $"Contract handshake failed: expected a v{SedalyonContract.Version} merge sample for a .cs file and a replace sample for a .xaml file. Try /contract again or /contract show."
             });
         }
 
-        private async Task HandlePromptAsync(string prompt)
+        private async Task HandlePromptAsync(string prompt, string busyText = "Sending your prompt to Copilot")
         {
-            string markdown = await SendToCopilotAsync(prompt);
+            string markdown = await SendToCopilotAsync(prompt, busyText);
             EditBlockParseResult parsed = EditBlockParser.Parse(markdown);
 
             PostMessage(new { type = "reply", markdown });
@@ -175,12 +369,12 @@ namespace Sedalyon.Bridge
         /// </summary>
         private async Task OnPageReadyAsync()
         {
+            // Either way the page starts blank: send both indicators.
+            PostCopilotState();
+            PostModel();
+            PostSolutionState();
             if (_startupDone)
-            {
-                if (workspace.IsLoaded)
-                    PostMessage(new { type = "status", text = $"Solution: {Path.GetFileName(workspace.SolutionPath)} · Copilot ready" });
                 return;
-            }
             _startupDone = true;
 
             if (_settings.LoadError is not null)
@@ -189,14 +383,14 @@ namespace Sedalyon.Bridge
             string? saved = _settings.SolutionPath;
             if (string.IsNullOrWhiteSpace(saved))
             {
-                PostMessage(new { type = "status", text = "No solution loaded · /sln to pick one" });
+                PostMessage(new { type = "status", text = "/sln to pick a solution" });
                 return;
             }
 
             if (!File.Exists(saved) && !Directory.Exists(saved))
             {
                 PostMessage(new { type = "reply", text = $"The saved solution {saved} no longer exists. Use /sln to pick another." });
-                PostMessage(new { type = "status", text = "No solution loaded · /sln to pick one" });
+                PostMessage(new { type = "status", text = "/sln to pick a solution" });
                 return;
             }
 
@@ -214,30 +408,41 @@ namespace Sedalyon.Bridge
                 string? picked = await pickSolutionPathAsync(pickFolder, workspace.RootDirectory);
                 if (picked is null)
                 {
-                    PostMessage(new { type = "status", text = "No solution selected · Copilot ready" });
+                    PostMessage(new { type = "status", text = "No solution selected" });
                     return;
                 }
                 argument = picked;
             }
 
-            PostMessage(new { type = "busy", value = true });
-            PostMessage(new { type = "status", text = "Loading solution…" });
+            string name = Path.GetFileName(argument.TrimEnd('\\', '/'));
+            BeginBusy($"Loading {name} into Roslyn");
+            PostSolutionState("loading", name);
+            PostMessage(new { type = "status", text = "" });
             SolutionLoadResult result;
             try
             {
-                Progress<string> progress = new(step => PostMessage(new { type = "status", text = step }));
+                // MSBuildWorkspace reports e.g. "Evaluate Sedalyon.Core (net10.0)" per project.
+                Progress<string> progress = new(step => Progress($"Loading {name}: {step}"));
                 // Off the UI thread: evaluation is out of process, but parsing the results is not.
                 result = await Task.Run(() => workspace.OpenAsync(argument, progress));
             }
             finally
             {
-                PostMessage(new { type = "busy", value = false });
+                EndBusy();
             }
 
             if (!result.Success)
             {
                 PostMessage(new { type = "reply", text = $"[Error] Could not load solution: {result.Error}" });
-                PostMessage(new { type = "status", text = "Solution not loaded · Copilot ready" });
+                if (workspace.IsLoaded)
+                {
+                    PostSolutionState(); // the previous solution is still loaded
+                    PostMessage(new { type = "status", text = $"{name} did not load; still using the previous solution" });
+                }
+                else
+                {
+                    PostSolutionState("error", $"{name} did not load");
+                }
                 return;
             }
 
@@ -262,7 +467,7 @@ namespace Sedalyon.Bridge
                 md.Append($"\n({hidden} duplicate generated-file warnings hidden.)\n");
 
             PostMessage(new { type = "reply", markdown = md.ToString() });
-            PostMessage(new { type = "status", text = $"Solution: {Path.GetFileName(result.SolutionPath)} · Copilot ready" });
+            PostSolutionState();
 
             // Remember it, so the next start reopens it.
             if (!string.Equals(_settings.SolutionPath, result.SolutionPath, StringComparison.OrdinalIgnoreCase))
@@ -284,19 +489,19 @@ namespace Sedalyon.Bridge
             }
         }
 
-        private async Task<string> SendToCopilotAsync(string prompt)
+        /// <param name="busyText">What the busy line says until Copilot reports its own steps.</param>
+        private async Task<string> SendToCopilotAsync(string prompt, string busyText)
         {
-            PostMessage(new { type = "busy", value = true });
+            BeginBusy(busyText);
+            PostMessage(new { type = "status", text = "" });
             try
             {
-                _lastMarkdown = await copilotService.SendPromptAsync(
-                    prompt,
-                    onStatus: status => PostMessage(new { type = "status", text = status }));
+                _lastMarkdown = await copilotService.SendPromptAsync(prompt, onStatus: Progress);
                 return _lastMarkdown;
             }
             finally
             {
-                PostMessage(new { type = "busy", value = false });
+                EndBusy();
             }
         }
 
@@ -328,7 +533,8 @@ namespace Sedalyon.Bridge
 
             if (stage && hasApplicable && workspace.IsLoaded)
             {
-                PostMessage(new { type = "status", text = "Staging edits and compile-checking…" });
+                int count = parsed.Blocks.Count(b => b.Op != EditOp.Context);
+                BeginBusy($"Staging {count} edit block(s) and compile-checking {Path.GetFileName(workspace.SolutionPath)}");
                 try
                 {
                     ChangeSet? onto = _stageOnto;
@@ -338,6 +544,10 @@ namespace Sedalyon.Bridge
                 catch (Exception ex)
                 {
                     PostMessage(new { type = "reply", text = $"[Error] Staging failed: {ex.Message}" });
+                }
+                finally
+                {
+                    EndBusy();
                 }
             }
 
@@ -475,7 +685,7 @@ namespace Sedalyon.Bridge
             _stageOnto = _lastStaged;
             try
             {
-                await HandlePromptAsync(prompt);
+                await HandlePromptAsync(prompt, $"Asking Copilot to fix {failed} failed block(s)");
             }
             finally
             {
@@ -621,11 +831,30 @@ namespace Sedalyon.Bridge
                 _settings.SolutionPath = null;
                 SaveSettings();
             }
+            else if (key == "autosetmodel" && value is "on" or "off")
+            {
+                _settings.AutoSetModel = value == "on";
+                // Turning it on with no saved choice yet: the model in use now is the natural default.
+                if (_settings.AutoSetModel && _settings.DefaultModel is null && copilotService.CurrentModel is { } current)
+                {
+                    CopilotModel? known = copilotService.KnownModels.FirstOrDefault(
+                        m => string.Equals(m.Name, current, StringComparison.OrdinalIgnoreCase));
+                    if (known is not null)
+                        _settings.DefaultModel = new SavedModel(known.Id, known.Name);
+                }
+                SaveSettings();
+            }
             else if (argument.Length > 0)
             {
-                PostMessage(new { type = "reply", text = "Usage: /settings autoapply on|off · /settings solution clear (use /sln to change it)" });
+                PostMessage(new { type = "reply", text = "Usage: /settings autoapply on|off · /settings autosetmodel on|off · /settings solution clear (use /sln to change it)" });
                 return;
             }
+
+            string modelLine = _settings.AutoSetModel
+                ? _settings.DefaultModel is { } d
+                    ? $"on (default model: {d.Name}, selected at startup; /model NAME changes it)"
+                    : "on (no default model yet: the next /model NAME choice is saved)"
+                : "off (/model changes only the current chat; nothing is selected at startup)";
 
             PostMessage(new
             {
@@ -636,6 +865,7 @@ namespace Sedalyon.Bridge
                     + (_settings.AutoApply
                         ? " (edits that stage cleanly with no new compile errors are written right away; /undo still works)"
                         : " (edits are staged; review the diff, then /apply)")
+                    + $"\nautosetmodel: {modelLine}"
                     + $"\nsettings file: {SedalyonSettings.FilePath}"
                     + $"\nsnapshots: {Path.Combine(SedalyonSettings.DataRoot, "snapshots")}"
             });

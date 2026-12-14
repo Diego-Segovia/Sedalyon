@@ -13,7 +13,8 @@ const COMMANDS = [
     { cmd: '/undo', desc: 'Restore the files from the last apply ("force" overwrites later edits)' },
     { cmd: '/redo', desc: 'Re-apply what the last /undo reverted ("force" overwrites later edits)' },
     { cmd: '/retry', desc: 'Ask Copilot to resend the blocks that failed, with the current files attached' },
-    { cmd: '/settings', desc: 'Show settings; "autoapply on|off", "solution clear"' },
+    { cmd: '/model', desc: 'List Copilot\'s models; "/model think" or "/model 2" switches the current chat' },
+    { cmd: '/settings', desc: 'Show settings; "autoapply on|off", "autosetmodel on|off", "solution clear"' },
     { cmd: '/clear', desc: 'Clear the terminal transcript' }
 ];
 
@@ -212,19 +213,46 @@ input.addEventListener('keydown', (e) => {
 
 let thinkingEl = null;
 
-function setThinking(isBusy) {
+/**
+ * Shows or hides the busy line. The text says what is happening ("Loading Foo.sln into Roslyn");
+ * CSS adds the shimmer and the bouncing dots, so trailing dots from the host are dropped.
+ */
+function setThinking(isBusy, text) {
     if (isBusy) {
         if (!thinkingEl) {
             thinkingEl = document.createElement('div');
             thinkingEl.className = 'msg-system msg-thinking';
-            thinkingEl.textContent = 'Waiting for Copilot...';
+            thinkingEl.innerHTML = '<span class="thinking-text"></span><span class="thinking-dots" aria-hidden="true"></span>';
             transcript.appendChild(thinkingEl);
             terminalBody.scrollTop = terminalBody.scrollHeight;
         }
+        setThinkingText(text ?? 'Working');
     } else if (thinkingEl) {
         thinkingEl.remove();
         thinkingEl = null;
     }
+}
+
+function setThinkingText(text) {
+    if (!thinkingEl) return;
+    thinkingEl.querySelector('.thinking-text').textContent = text.replace(/(\.{3}|…)\s*$/, '');
+}
+
+const COPILOT_LABELS = {
+    starting: 'Copilot starting',
+    loading: 'Copilot loading',
+    signingIn: 'Sign in to Copilot (/copilot)',
+    ready: 'Copilot ready',
+    busy: 'Copilot busy',
+    unavailable: 'Copilot unavailable',
+};
+
+/** Sets a status bar indicator: its dot color comes from data-state in layout.css. */
+function setIndicator(id, state, text, title) {
+    const item = document.getElementById(id);
+    item.dataset.state = state;
+    item.querySelector('.status-text').textContent = text;
+    item.title = title ?? '';
 }
 
 function appendMarkdownReply(markdown) {
@@ -419,12 +447,40 @@ function appendDiff(msg) {
 onHostMessage((msg) => {
     switch (msg.type) {
         case 'busy':
-            setThinking(msg.value);
+            setThinking(msg.value, msg.text);
             break;
 
+        case 'progress':
+            setThinkingText(msg.text);
+            break;
+
+        case 'copilot':
+            setIndicator('copilotStatus', msg.state, COPILOT_LABELS[msg.state] ?? msg.state, msg.detail);
+            break;
+
+        case 'model':
+            setIndicator('modelStatus', msg.model ? 'model' : 'none',
+                msg.model ? `Model: ${msg.model}` : 'Model unknown',
+                '/model to list or switch Copilot models');
+            break;
+
+        case 'solution': {
+            const solutionText =
+                msg.state === 'ready' ? msg.text
+                : msg.state === 'loading' ? `Loading ${msg.text}`
+                : msg.state === 'error' ? msg.text
+                : 'No solution';
+            setIndicator('solutionStatus', msg.state, solutionText);
+            break;
+        }
+
         case 'reply':
-            setThinking(false);
             appendMarkdownReply(msg.markdown ?? msg.text ?? '');
+            // Work may still be running (the host always ends it with busy=false): keep its line last.
+            if (thinkingEl) {
+                transcript.appendChild(thinkingEl);
+                terminalBody.scrollTop = terminalBody.scrollHeight;
+            }
             break;
 
         case 'edits':

@@ -42,6 +42,24 @@ public sealed class SedalyonSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Default_model_is_opt_in_and_round_trips()
+    {
+        SedalyonSettings fresh = SedalyonSettings.Load();
+        Assert.False(fresh.AutoSetModel);
+        Assert.Null(fresh.DefaultModel);
+
+        new SedalyonSettings { AutoSetModel = true, DefaultModel = new SavedModel("Reasoning", "Think Deeper") }.Save();
+
+        string json = File.ReadAllText(SedalyonSettings.FilePath);
+        Assert.Contains("\"autoSetModel\": true", json);
+        Assert.Contains("\"id\": \"Reasoning\"", json);
+
+        SedalyonSettings loaded = SedalyonSettings.Load();
+        Assert.True(loaded.AutoSetModel);
+        Assert.Equal(new SavedModel("Reasoning", "Think Deeper"), loaded.DefaultModel);
+    }
+
+    [Fact]
     public void Older_pascal_case_and_hand_edited_files_load()
     {
         Directory.CreateDirectory(_root);

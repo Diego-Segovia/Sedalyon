@@ -213,7 +213,18 @@
         </div>
 
         <div class="status-bar">
-            <span id="statusLeft">No solution loaded &middot; Copilot not ready</span>
+            <div class="status-left">
+                <span class="status-item" id="copilotStatus" data-state="starting">
+                    <span class="status-dot"></span><span class="status-text">Copilot starting</span>
+                </span>
+                <span class="status-item" id="modelStatus" data-state="none">
+                    <span class="status-dot"></span><span class="status-text">Model unknown</span>
+                </span>
+                <span class="status-item" id="solutionStatus" data-state="none">
+                    <span class="status-dot"></span><span class="status-text">No solution</span>
+                </span>
+                <span class="status-message" id="statusLeft"></span>
+            </div>
             <span>Type / for commands</span>
         </div>
     </section>

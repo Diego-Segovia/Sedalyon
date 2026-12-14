@@ -10,7 +10,9 @@ namespace Sedalyon.Core.Changes;
 /// <code>
 /// {
 ///   "solutionPath": "D:\\Repos\\PracticeWpfApp\\PracticeWpfApp.sln",
-///   "autoApply": false
+///   "autoApply": false,
+///   "autoSetModel": true,
+///   "defaultModel": { "id": "Reasoning", "name": "Think Deeper" }
 /// }
 /// </code>
 /// </example>
@@ -21,6 +23,15 @@ public sealed class SedalyonSettings
 
     /// <summary>Apply a reply's edits right away when they stage with no failures and no new compile errors.</summary>
     public bool AutoApply { get; set; }
+
+    /// <summary>
+    /// Opt-in: every /model choice is saved as <see cref="DefaultModel"/>, and Copilot is switched to it
+    /// when the app starts. Off by default; while off, DefaultModel is neither updated nor used.
+    /// </summary>
+    public bool AutoSetModel { get; set; }
+
+    /// <summary>The model chosen last with /model while <see cref="AutoSetModel"/> was on; null if none yet.</summary>
+    public SavedModel? DefaultModel { get; set; }
 
     public static string DataRoot =>
         Environment.GetEnvironmentVariable("SEDALYON_DATA") is { Length: > 0 } custom
@@ -69,3 +80,9 @@ public sealed class SedalyonSettings
         DiskText.WriteAtomic(FilePath, System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(this, JsonOptions)));
     }
 }
+
+/// <summary>
+/// A Copilot model as saved in the settings. Id is the picker item's test id ("Reasoning"), matched first;
+/// Name ("Think Deeper") makes the file readable and is the fallback if Microsoft changes the ids.
+/// </summary>
+public sealed record SavedModel(string Id, string Name);

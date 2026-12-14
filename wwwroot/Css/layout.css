@@ -188,9 +188,75 @@
     color: var(--text-muted);
 }
 
+/* Busy line: a light sweep across the text, and dots that go . .. ... .. */
 .msg-thinking {
+    display: block;
     color: var(--text-muted);
     font-style: italic;
+}
+
+.thinking-text {
+    background: linear-gradient(90deg,
+        var(--text-muted) 0%, var(--text-muted) 40%,
+        #ffffff 50%,
+        var(--text-muted) 60%, var(--text-muted) 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-shimmer 2.2s linear infinite;
+}
+
+.thinking-dots {
+    display: inline-block;
+    width: 1.6em; /* room for "..." so the line does not jitter */
+    color: var(--text-muted);
+}
+
+    .thinking-dots::after {
+        content: ".";
+        animation: thinking-dots 1.6s steps(1, end) infinite;
+    }
+
+@keyframes thinking-shimmer {
+    from {
+        background-position: 100% 0;
+    }
+
+    to {
+        background-position: -150% 0;
+    }
+}
+
+@keyframes thinking-dots {
+    0% {
+        content: ".";
+    }
+
+    25% {
+        content: "..";
+    }
+
+    50% {
+        content: "...";
+    }
+
+    75% {
+        content: "..";
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thinking-text {
+        animation: none;
+        color: var(--text-muted);
+        background: none;
+    }
+
+    .thinking-dots::after {
+        animation: none;
+        content: "...";
+    }
 }
 
 .msg-system p {
@@ -352,6 +418,98 @@
     font-size: 12.5px;
     color: var(--text-muted);
     user-select: none;
+}
+
+.status-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.status-message {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+    .status-message:not(:empty)::before {
+        content: "· ";
+    }
+
+/* Indicator dots: green = ready, amber pulsing = working, blue pulsing = needs sign-in, red = problem, grey = nothing. */
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #6e6e80;
+}
+
+[data-state="ready"] .status-dot {
+    background: #3fb950;
+    box-shadow: 0 0 6px rgba(63, 185, 80, 0.7);
+}
+
+[data-state="ready"] .status-text {
+    color: var(--text);
+}
+
+[data-state="model"] .status-dot {
+    background: #a371f7;
+}
+
+[data-state="model"] .status-text {
+    color: var(--text);
+}
+
+[data-state="starting"] .status-dot,
+[data-state="loading"] .status-dot,
+[data-state="busy"] .status-dot {
+    background: #e3b341;
+    animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+[data-state="signingIn"] .status-dot {
+    background: #58a6ff;
+    animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+[data-state="signingIn"] .status-text {
+    color: #58a6ff;
+}
+
+[data-state="unavailable"] .status-dot,
+[data-state="error"] .status-dot {
+    background: #f85149;
+}
+
+[data-state="unavailable"] .status-text,
+[data-state="error"] .status-text {
+    color: #ff7b72;
+}
+
+@keyframes status-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .status-dot {
+        animation: none !important;
+    }
 }
 
 .coin-overlay {
