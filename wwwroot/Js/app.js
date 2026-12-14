@@ -4,10 +4,16 @@ const COMMANDS = [
     { cmd: '/copilot', desc: 'Open the embedded M365 Copilot browser window' },
     { cmd: '/contract', desc: 'Teach Copilot the Sedalyon code-block contract (add "show" to print it)' },
     { cmd: '/raw', desc: 'Show the last Copilot reply as raw markdown, unrendered' },
-    { cmd: '/sln', desc: 'Load a local .sln into Roslyn MSBuildWorkspace' },
+    { cmd: '/sln', desc: 'Pick a .sln, .slnx or .csproj to load into Roslyn ("folder" to pick a folder, or type a path)' },
     { cmd: '/context', desc: 'Attach C# files or symbols to the next Copilot prompt' },
-    { cmd: '/diff', desc: 'Preview pending Roslyn syntax tree changes' },
-    { cmd: '/apply', desc: 'Write approved changes to disk' },
+    { cmd: '/diff', desc: 'Show the staged changes as diffs, with Approve/Reject per file' },
+    { cmd: '/apply', desc: 'Write approved changes to disk (a snapshot is kept for /undo)' },
+    { cmd: '/approve', desc: 'Approve a staged file, or "all"' },
+    { cmd: '/reject', desc: 'Hold back a staged file, or "all", from /apply' },
+    { cmd: '/undo', desc: 'Restore the files from the last apply ("force" overwrites later edits)' },
+    { cmd: '/redo', desc: 'Re-apply what the last /undo reverted ("force" overwrites later edits)' },
+    { cmd: '/retry', desc: 'Ask Copilot to resend the blocks that failed, with the current files attached' },
+    { cmd: '/settings', desc: 'Show settings; "autoapply on|off", "solution clear"' },
     { cmd: '/clear', desc: 'Clear the terminal transcript' }
 ];
 
@@ -268,10 +274,144 @@ function appendEditSummary(blocks, problems) {
     const container = document.createElement('div');
     container.className = 'msg-system msg-edits';
 
-    const lines = blocks.map((b) => `${b.op.padEnd(7)} ${b.file ?? '(locate via Roslyn)'}`);
+    const lines = [];
+    blocks.forEach((b) => {
+        const state = b.state === 'ok' ? '  [ok]' : b.state === 'failed' ? '  [failed]' : '';
+        lines.push(`${b.op.padEnd(7)} ${b.file ?? '(locate via Roslyn)'}${state}`);
+        (b.details ?? []).forEach((d) => lines.push(`          ${d}`));
+    });
     problems.forEach((p) => lines.push(`warning ${p}`));
 
     container.textContent = `Sedalyon edits detected (${blocks.length}):\n${lines.join('\n')}`;
+
+    if (blocks.some((b) => b.state === 'failed')) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'code-copy-btn edits-retry';
+        retry.textContent = 'Retry failed with Copilot';
+        retry.addEventListener('click', () => runCommand('/retry'));
+        container.appendChild(document.createElement('br'));
+        container.appendChild(retry);
+    }
+
+    transcript.appendChild(container);
+    terminalBody.scrollTop = terminalBody.scrollHeight;
+}
+
+// Each staged file's card, by path, so later approve/apply messages update it in place.
+const fileCards = new Map();
+
+function runCommand(text) {
+    appendMessage(text, 'user');
+    sendToHost({ type: 'prompt', text });
+}
+
+function updateFileCard(file, approved, applied) {
+    const card = fileCards.get(file);
+    if (!card) return;
+
+    card.classList.toggle('is-approved', approved && !applied);
+    card.classList.toggle('is-held', !approved && !applied);
+    card.classList.toggle('is-applied', applied);
+
+    const badge = card.querySelector('.diff-state');
+    badge.textContent = applied ? 'applied' : approved ? 'approved' : 'held';
+
+    const toggle = card.querySelector('.diff-toggle-approve');
+    toggle.textContent = approved ? 'Reject' : 'Approve';
+    toggle.disabled = applied;
+}
+
+function appendDiff(msg) {
+    fileCards.clear();
+    const container = document.createElement('div');
+    container.className = 'msg-system msg-diff';
+
+    msg.files.forEach((f) => {
+        const card = document.createElement('div');
+        card.className = 'diff-file';
+
+        const header = document.createElement('div');
+        header.className = 'diff-header';
+        header.innerHTML = `
+            <span class="diff-caret">▸</span>
+            <span class="diff-path"></span>
+            <span class="diff-kind">${f.isNew ? 'new' : 'modified'}</span>
+            <span class="diff-counts"><span class="diff-add">+${f.added}</span> <span class="diff-del">-${f.removed}</span></span>
+            <span class="diff-state"></span>
+            <button type="button" class="code-copy-btn diff-toggle-approve"></button>
+        `;
+        header.querySelector('.diff-path').textContent = f.file;
+
+        const notes = document.createElement('div');
+        notes.className = 'diff-notes';
+        const noteLines = [
+            ...(f.details ?? []).map((d) => ({ text: d, cls: '' })),
+            ...(f.warnings ?? []).map((w) => ({ text: `warning ${w}`, cls: 'diff-warning' })),
+            ...(f.errors ?? []).map((e) => ({ text: `new error ${e}`, cls: 'diff-error' })),
+        ];
+        noteLines.forEach(({ text, cls }) => {
+            const line = document.createElement('div');
+            line.className = cls;
+            line.textContent = text;
+            notes.appendChild(line);
+        });
+
+        const body = document.createElement('pre');
+        body.className = 'diff-body';
+        body.hidden = true;
+        f.diff.split('\n').forEach((line) => {
+            const span = document.createElement('span');
+            span.className =
+                line.startsWith('@@') ? 'diff-hunk'
+                : line.startsWith('+++') || line.startsWith('---') ? 'diff-meta'
+                : line.startsWith('+') ? 'diff-line-add'
+                : line.startsWith('-') ? 'diff-line-del'
+                : '';
+            span.textContent = `${line}\n`;
+            body.appendChild(span);
+        });
+
+        // Click the header (not the button) to expand or collapse the diff.
+        header.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            body.hidden = !body.hidden;
+            header.querySelector('.diff-caret').textContent = body.hidden ? '▸' : '▾';
+        });
+
+        header.querySelector('.diff-toggle-approve').addEventListener('click', () => {
+            const approving = !card.classList.contains('is-approved');
+            sendToHost({ type: 'prompt', text: `${approving ? '/approve' : '/reject'} ${f.file}` });
+        });
+
+        card.append(header, notes, body);
+        container.appendChild(card);
+        fileCards.set(f.file, card);
+        updateFileCard(f.file, f.approved, f.applied);
+    });
+
+    if (msg.otherErrors?.length) {
+        const other = document.createElement('div');
+        other.className = 'diff-notes';
+        other.innerHTML = '<div class="diff-error">New errors in other files:</div>';
+        msg.otherErrors.forEach((e) => {
+            const line = document.createElement('div');
+            line.className = 'diff-error';
+            line.textContent = `  ${e}`;
+            other.appendChild(line);
+        });
+        container.appendChild(other);
+    }
+
+    const footer = document.createElement('div');
+    footer.className = 'diff-footer';
+    footer.innerHTML = `
+        <button type="button" class="code-copy-btn diff-apply">Apply approved</button>
+        <span class="diff-hint">${msg.compileChecked ? 'Compile-checked against the loaded solution.' : 'Not compile-checked.'} Click a file to see its diff.</span>
+    `;
+    footer.querySelector('.diff-apply').addEventListener('click', () => runCommand('/apply'));
+    container.appendChild(footer);
+
     transcript.appendChild(container);
     terminalBody.scrollTop = terminalBody.scrollHeight;
 }
@@ -291,8 +431,19 @@ onHostMessage((msg) => {
             appendEditSummary(msg.blocks ?? [], msg.problems ?? []);
             break;
 
+        case 'diff':
+            appendDiff(msg);
+            break;
+
+        case 'filestate':
+            updateFileCard(msg.file, msg.approved, msg.applied);
+            break;
+
         case 'status':
             statusLeft.textContent = msg.text;
             break;
     }
 });
+
+// Tell the host the listener above is up; it then reopens the saved solution.
+sendToHost({ type: 'ready' });

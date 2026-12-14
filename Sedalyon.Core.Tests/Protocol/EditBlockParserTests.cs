@@ -10,7 +10,7 @@ public class EditBlockParserTests
     {
         const string md = """
             Here is the change:
-            ```csharp sedalyon v=2;op=merge;file=Services/Foo.cs
+            ```csharp sedalyon v=3;op=merge;file=Services/Foo.cs
             namespace A;
             class Foo { void Bar() { } }
             ```
@@ -22,7 +22,7 @@ public class EditBlockParserTests
         Assert.Equal(EditOp.Merge, b.Op);
         Assert.Equal("Services/Foo.cs", b.FilePath);
         Assert.Equal("csharp", b.Language);
-        Assert.Equal(2, b.Version);
+        Assert.Equal(3, b.Version);
         Assert.Equal("namespace A;\nclass Foo { void Bar() { } }", b.Body);
         Assert.Equal(2, b.Line);
         Assert.Empty(r.Problems);
@@ -38,7 +38,7 @@ public class EditBlockParserTests
             var x = 1;
             ```
 
-            ```csharp sedalyon v=2;op=create;file=New.cs
+            ```csharp sedalyon v=3;op=create;file=New.cs
             class New { }
             ```
 
@@ -57,11 +57,11 @@ public class EditBlockParserTests
     public void Multiple_tagged_blocks_all_bind()
     {
         const string md = """
-            ```csharp sedalyon v=2;op=merge;file=A.cs
+            ```csharp sedalyon v=3;op=merge;file=A.cs
             class A { }
             ```
             Then the view:
-            ```xml sedalyon v=2;op=replace;file=Views/Main.xaml
+            ```xml sedalyon v=3;op=replace;file=Views/Main.xaml
             <<<<<<< SEARCH
             <Grid />
             =======
@@ -79,13 +79,13 @@ public class EditBlockParserTests
     }
 
     [Theory]
-    [InlineData("```csharp sedalyon v=2;op=create;file=X.cs", "csharp")]
-    [InlineData("```csharp  sedalyon:  v=2; op=Create; file=./X.cs", "csharp")]
-    [InlineData("```csharp sedalyon \"v=2;op=create;file=X.cs\"", "csharp")]
-    [InlineData("```csharp sedalyon {v=2;op=create;file=X.cs}", "csharp")]
-    [InlineData("```csharp sedalyon v=2;op=create;file=.\\X.cs", "csharp")]
-    [InlineData("```sedalyon v=2;op=create;file=X.cs", "")]
-    [InlineData("~~~xml sedalyon v=2;op=create;file=X.cs", "xml")]
+    [InlineData("```csharp sedalyon v=3;op=create;file=X.cs", "csharp")]
+    [InlineData("```csharp  sedalyon:  v=3; op=Create; file=./X.cs", "csharp")]
+    [InlineData("```csharp sedalyon \"v=3;op=create;file=X.cs\"", "csharp")]
+    [InlineData("```csharp sedalyon {v=3;op=create;file=X.cs}", "csharp")]
+    [InlineData("```csharp sedalyon v=3;op=create;file=.\\X.cs", "csharp")]
+    [InlineData("```sedalyon v=3;op=create;file=X.cs", "")]
+    [InlineData("~~~xml sedalyon v=3;op=create;file=X.cs", "xml")]
     public void Accepts_info_string_variants_and_normalizes(string fenceLine, string language)
     {
         string closing = fenceLine.StartsWith('~') ? "~~~" : "```";
@@ -98,7 +98,7 @@ public class EditBlockParserTests
     [Fact]
     public void Path_with_spaces_survives_because_attributes_split_on_semicolons()
     {
-        EditBlock b = Assert.Single(EditBlockParser.Parse("```xml sedalyon v=2;op=create;file=My Views/Main Page.xaml\nx\n```").Blocks);
+        EditBlock b = Assert.Single(EditBlockParser.Parse("```xml sedalyon v=3;op=create;file=My Views/Main Page.xaml\nx\n```").Blocks);
         Assert.Equal("My Views/Main Page.xaml", b.FilePath);
     }
 
@@ -116,8 +116,8 @@ public class EditBlockParserTests
     public void Longer_outer_fence_contains_inner_tagged_fences()
     {
         const string md = """
-            ````markdown sedalyon v=2;op=create;file=README.md
-            ```csharp sedalyon v=2;op=merge;file=Inner.cs
+            ````markdown sedalyon v=3;op=create;file=README.md
+            ```csharp sedalyon v=3;op=merge;file=Inner.cs
             class Inner { }
             ```
             ````
@@ -131,7 +131,7 @@ public class EditBlockParserTests
     [Fact]
     public void Indented_fence_in_list_item_has_indent_stripped()
     {
-        const string md = "1. Update the file:\n\n   ```csharp sedalyon v=2;op=create;file=X.cs\n   class X\n   {\n   }\n   ```";
+        const string md = "1. Update the file:\n\n   ```csharp sedalyon v=3;op=create;file=X.cs\n   class X\n   {\n   }\n   ```";
 
         Assert.Equal("class X\n{\n}", Assert.Single(EditBlockParser.Parse(md).Blocks).Body);
     }
@@ -139,17 +139,17 @@ public class EditBlockParserTests
     [Fact]
     public void Handles_crlf_line_endings()
     {
-        const string md = "```cs sedalyon v=2;op=create;file=X.cs\r\na\r\nb\r\n```\r\n";
+        const string md = "```cs sedalyon v=3;op=create;file=X.cs\r\na\r\nb\r\n```\r\n";
         Assert.Equal("a\nb", Assert.Single(EditBlockParser.Parse(md).Blocks).Body);
     }
 
     [Theory]
-    [InlineData("v=2;op=create;file=../outside.cs")]
-    [InlineData("v=2;op=create;file=C:/Windows/evil.cs")]
-    [InlineData("v=2;op=create;file=/etc/passwd")]
-    [InlineData("v=2;op=create")]
-    [InlineData("v=2;op=explode;file=X.cs")]
-    [InlineData("v=2;file=X.cs")]
+    [InlineData("v=3;op=create;file=../outside.cs")]
+    [InlineData("v=3;op=create;file=C:/Windows/evil.cs")]
+    [InlineData("v=3;op=create;file=/etc/passwd")]
+    [InlineData("v=3;op=create")]
+    [InlineData("v=3;op=explode;file=X.cs")]
+    [InlineData("v=3;file=X.cs")]
     public void Rejects_invalid_tags(string attrs)
     {
         EditBlockParseResult r = EditBlockParser.Parse($"```csharp sedalyon {attrs}\nx\n```");
@@ -161,14 +161,14 @@ public class EditBlockParserTests
     [Fact]
     public void Merge_without_file_is_allowed_for_roslyn_lookup()
     {
-        EditBlock b = Assert.Single(EditBlockParser.Parse("```cs sedalyon v=2;op=merge\nclass A {}\n```").Blocks);
+        EditBlock b = Assert.Single(EditBlockParser.Parse("```cs sedalyon v=3;op=merge\nclass A {}\n```").Blocks);
         Assert.Null(b.FilePath);
     }
 
     [Fact]
     public void Tag_on_first_line_inside_the_code_is_reported_as_visible()
     {
-        EditBlockParseResult r = EditBlockParser.Parse("```csharp\nsedalyon v=2;op=merge;file=X.cs\nclass X {}\n```");
+        EditBlockParseResult r = EditBlockParser.Parse("```csharp\nsedalyon v=3;op=merge;file=X.cs\nclass X {}\n```");
 
         Assert.True(r.HasVisibleTags);
         Assert.Contains(r.Problems, p => p.Contains("inside the code block"));
@@ -178,7 +178,7 @@ public class EditBlockParserTests
     [Fact]
     public void Tag_in_prose_is_reported_as_visible()
     {
-        EditBlockParseResult r = EditBlockParser.Parse("Use `csharp sedalyon v=2;op=merge;file=X.cs` for this:\n\n```csharp\nclass X {}\n```");
+        EditBlockParseResult r = EditBlockParser.Parse("Use `csharp sedalyon v=3;op=merge;file=X.cs` for this:\n\n```csharp\nclass X {}\n```");
 
         Assert.True(r.HasVisibleTags);
         Assert.Contains(r.Problems, p => p.Contains("instead of on the opening fence line"));
@@ -187,7 +187,7 @@ public class EditBlockParserTests
     [Fact]
     public void Handshake_echo_text_is_not_mistaken_for_a_tag()
     {
-        EditBlockParseResult r = EditBlockParser.Parse("Sedalyon contract v2 saved\n\n```csharp sedalyon v=2;op=merge;file=Demo/Sample.cs\nclass Sample {}\n```");
+        EditBlockParseResult r = EditBlockParser.Parse("Sedalyon contract v3 saved\n\n```csharp sedalyon v=3;op=merge;file=Demo/Sample.cs\nclass Sample {}\n```");
 
         Assert.False(r.HasVisibleTags);
         Assert.Single(r.Blocks);
@@ -214,7 +214,7 @@ public class EditBlockParserTests
     [Fact]
     public void Unterminated_fence_runs_to_end_of_reply()
     {
-        EditBlock b = Assert.Single(EditBlockParser.Parse("```cs sedalyon v=2;op=create;file=X.cs\na\nb").Blocks);
+        EditBlock b = Assert.Single(EditBlockParser.Parse("```cs sedalyon v=3;op=create;file=X.cs\na\nb").Blocks);
         Assert.Equal("a\nb", b.Body);
     }
 }
@@ -247,7 +247,7 @@ public class LegacyReferenceLinkTagTests
     [Fact]
     public void Info_string_wins_over_a_preceding_reference_link_tag()
     {
-        EditBlockParseResult r = EditBlockParser.Parse("[sedalyon]: <> \"v=1;op=create;file=Old.cs\"\n```cs sedalyon v=2;op=create;file=New.cs\nx\n```");
+        EditBlockParseResult r = EditBlockParser.Parse("[sedalyon]: <> \"v=1;op=create;file=Old.cs\"\n```cs sedalyon v=3;op=create;file=New.cs\nx\n```");
 
         Assert.Equal("New.cs", Assert.Single(r.Blocks).FilePath);
         Assert.Contains(r.Problems, p => p.Contains("separate tag ignored"));
@@ -382,7 +382,7 @@ public class SedalyonContractTests
     [Fact]
     public void Contract_teaches_the_fence_info_string()
     {
-        Assert.Equal("```LANG sedalyon v=2;op=OP;file=PATH", SedalyonContract.TemplateLine);
+        Assert.Equal("```LANG sedalyon v=3;op=OP;file=PATH", SedalyonContract.TemplateLine);
         Assert.Contains("fence info string", SedalyonContract.Text);
         Assert.Contains(SedalyonContract.TemplateLine, SedalyonContract.Text);
         Assert.DoesNotContain("[sedalyon]:", SedalyonContract.Text);
@@ -395,26 +395,49 @@ public class SedalyonContractTests
         Assert.DoesNotContain(SedalyonContract.Text.Split('\n'), l => l.TrimStart().StartsWith("```"));
     }
 
-    [Fact]
-    public void Contract_template_parses_with_its_own_parser()
-    {
-        string md = SedalyonContract.TemplateLine
-            .Replace("LANG", "csharp")
-            .Replace("OP", "merge")
-            .Replace("PATH", SedalyonContract.HandshakeFile) + "\nclass Sample {}\n```";
+    private static string Sample(string lang, string op, string path, string body) =>
+        SedalyonContract.TemplateLine.Replace("LANG", lang).Replace("OP", op).Replace("PATH", path) + $"\n{body}\n```\n";
 
-        Assert.True(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse(md)));
+    private static readonly string MergeSample = Sample("csharp", "merge", SedalyonContract.HandshakeFile, "class Sample {}");
+    private static readonly string ReplaceSample = Sample("xml", "replace", SedalyonContract.HandshakeXamlFile,
+        "<<<<<<< SEARCH\n<Grid />\n=======\n<Grid><Button /></Grid>\n>>>>>>> REPLACE");
+
+    [Fact]
+    public void Contract_ties_the_op_to_the_file_extension()
+    {
+        Assert.Contains("OP depends only on the file extension", SedalyonContract.Text);
+        Assert.Contains("NEVER merge", SedalyonContract.Text);
+        Assert.Contains($"op=replace;file=Views/Main.xaml", SedalyonContract.Text);
+        Assert.Contains(SedalyonContract.HandshakeXamlFile, SedalyonContract.Text);
     }
 
     [Fact]
-    public void Handshake_fails_without_tagged_merge()
+    public void Handshake_needs_a_merge_and_a_replace_sample()
     {
-        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse("Sedalyon contract v2 saved\n```csharp\nclass Sample {}\n```")));
+        Assert.True(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse($"Sedalyon contract v3 saved\n\n{MergeSample}\n{ReplaceSample}")));
+        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse(MergeSample)));
+        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse(ReplaceSample)));
+    }
+
+    [Fact]
+    public void Handshake_fails_when_xaml_is_merged()
+    {
+        // The v2 failure: a XAML fragment tagged op=merge.
+        string xamlMerge = Sample("xml", "merge", "Views/AlienView.xaml", "<StackPanel />");
+        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse(MergeSample + ReplaceSample + xamlMerge)));
+    }
+
+    [Fact]
+    public void Handshake_fails_without_tagged_blocks()
+    {
+        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse("Sedalyon contract v3 saved\n```csharp\nclass Sample {}\n```")));
     }
 
     [Fact]
     public void Handshake_fails_on_outdated_version()
     {
-        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse("```csharp sedalyon v=1;op=merge;file=Demo/Sample.cs\nclass Sample {}\n```")));
+        string v2 = (MergeSample + ReplaceSample).Replace("v=3;", "v=2;");
+        Assert.False(SedalyonContract.IsHandshakeValid(EditBlockParser.Parse(v2)));
+        Assert.True(EditBlockParser.Parse(v2).HasContractDrift);
     }
 }

@@ -65,6 +65,129 @@
     border-left-color: var(--accent);
 }
 
+/* Staged change set: one card per file, diff collapsed until clicked. */
+.msg-diff {
+    border-left-color: var(--accent);
+    gap: 8px;
+}
+
+.diff-file {
+    background: #14141a;
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+    .diff-file.is-held {
+        opacity: 0.7;
+    }
+
+.diff-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    background: var(--bg-elevated);
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.diff-path {
+    color: var(--text);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.diff-add,
+.diff-line-add {
+    color: #7ee787;
+}
+
+.diff-del,
+.diff-line-del {
+    color: #ff7b72;
+}
+
+.diff-state {
+    min-width: 62px;
+    text-align: center;
+    border-radius: 4px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+}
+
+.is-approved .diff-state {
+    color: #7ee787;
+    border-color: #2f6b3a;
+}
+
+.is-held .diff-state {
+    color: #e3b341;
+    border-color: #6b5a2f;
+}
+
+.is-applied .diff-state {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.diff-notes {
+    padding: 4px 12px 6px 34px;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+}
+
+    .diff-notes:empty {
+        display: none;
+    }
+
+.diff-warning {
+    color: #e3b341;
+}
+
+.diff-error {
+    color: #ff7b72;
+}
+
+.diff-body {
+    margin: 0;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border-subtle);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+    .diff-body .diff-line-add {
+        background: rgba(46, 160, 67, 0.12);
+    }
+
+    .diff-body .diff-line-del {
+        background: rgba(248, 81, 73, 0.12);
+    }
+
+.diff-hunk {
+    color: #79c0ff;
+}
+
+.diff-meta {
+    color: var(--text-muted);
+}
+
+.diff-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
 .msg-thinking {
     color: var(--text-muted);
     font-style: italic;

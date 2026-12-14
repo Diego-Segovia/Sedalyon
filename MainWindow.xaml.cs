@@ -2,7 +2,9 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Windows.Storage.Pickers;
 using Sedalyon.Bridge;
+using Sedalyon.Core.Workspace;
 using Sedalyon.Services.Copilot;
 using Windows.UI;
 
@@ -13,6 +15,7 @@ public sealed partial class MainWindow : Window
     private readonly WebViewCopilotService _copilotService;
     private readonly CopilotHostWindow _copilotWindow;
     private readonly WebMessageRouter _router;
+    private readonly SolutionWorkspaceService _workspace;
 
     public MainWindow()
     {
@@ -21,13 +24,17 @@ public sealed partial class MainWindow : Window
 
         _copilotService = new WebViewCopilotService();
         _copilotWindow = new CopilotHostWindow();
+        _workspace = new SolutionWorkspaceService();
         _router = new WebMessageRouter(
             _copilotService,
+            _workspace,
             DispatcherQueue,
-            onOpenCopilotWindow: () => _copilotWindow.ShowWindow());
+            onOpenCopilotWindow: () => _copilotWindow.ShowWindow(),
+            pickSolutionPathAsync: PickSolutionPathAsync);
 
         Closed += async (_, _) =>
         {
+            _workspace.Dispose();
             _copilotWindow.ForceClose();
             await _copilotService.DisposeAsync();
         };
@@ -54,6 +61,43 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonHoverBackgroundColor = hoverBg;
         titleBar.ButtonHoverForegroundColor = Colors.White;
         titleBar.ButtonPressedBackgroundColor = hoverBg;
+    }
+
+    /// <summary>
+    /// Shows a file dialog for a .sln/.slnx/.csproj, or a folder dialog. Returns null when cancelled.
+    /// Windows dialogs pick files or folders, never both, hence the flag.
+    /// </summary>
+    private async Task<string?> PickSolutionPathAsync(bool pickFolder, string? startFolder)
+    {
+        if (pickFolder)
+        {
+            FolderPicker folderPicker = new(AppWindow.Id)
+            {
+                Title = "Select a folder that contains a solution",
+                CommitButtonText = "Load",
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            };
+            if (startFolder is not null)
+                folderPicker.SuggestedStartFolder = startFolder;
+
+            PickFolderResult? folder = await folderPicker.PickSingleFolderAsync();
+            return folder?.Path;
+        }
+
+        FileOpenPicker filePicker = new(AppWindow.Id)
+        {
+            Title = "Select a solution or project",
+            CommitButtonText = "Load",
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+        };
+        filePicker.FileTypeFilter.Add(".sln");
+        filePicker.FileTypeFilter.Add(".slnx");
+        filePicker.FileTypeFilter.Add(".csproj");
+        if (startFolder is not null)
+            filePicker.SuggestedStartFolder = startFolder;
+
+        PickFileResult? file = await filePicker.PickSingleFileAsync();
+        return file?.Path;
     }
 
     private async void InitializeWebViewsAsync()
