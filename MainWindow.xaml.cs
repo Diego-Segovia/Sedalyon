@@ -63,10 +63,7 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonPressedBackgroundColor = hoverBg;
     }
 
-    /// <summary>
-    /// Shows a file dialog for a .sln/.slnx/.csproj, or a folder dialog. Returns null when cancelled.
-    /// Windows dialogs pick files or folders, never both, hence the flag.
-    /// </summary>
+    // Windows dialogs pick files or folders, never both, hence the flag.
     private async Task<string?> PickSolutionPathAsync(bool pickFolder, string? startFolder)
     {
         if (pickFolder)

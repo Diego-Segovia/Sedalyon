@@ -5,11 +5,7 @@ using System.Text.Json;
 
 namespace Sedalyon.Services.Copilot;
 
-/// <summary>
-/// Copilot's model picker. On the page it is a Fluent UI menu button labelled "Auto, Model Selector"
-/// whose menu holds <c>[role=menuitemradio][data-testid=gptSubMenuModelTrigger-ID]</c> items
-/// (IDs seen: Magic = Auto, Chat = Quick Response, Reasoning = Think Deeper); aria-checked marks the current one.
-/// </summary>
+// Picker item ids seen: Magic = Auto, Chat = Quick Response, Reasoning = Think Deeper.
 public sealed partial class WebViewCopilotService
 {
     // Matches on the English label; the picker has no stable id or test id of its own.
@@ -23,14 +19,9 @@ public sealed partial class WebViewCopilotService
     public string? CurrentModel { get; private set; }
     public event Action<string?, bool>? ModelChanged;
 
-    /// <summary>The picker's options as last read, so a /model choice can be matched without opening it.</summary>
     public IReadOnlyList<CopilotModel> KnownModels => _knownModels;
 
-    /// <summary>
-    /// Runs in every Copilot page. It posts the model label and the chat's URL whenever either changes:
-    /// opening another chat does not reload the page, but it re-renders the picker and changes the URL.
-    /// Checks are throttled, because a streaming reply mutates the DOM constantly.
-    /// </summary>
+    // Opening another chat doesn't reload the page, so the URL is reported too. Throttled: a streaming reply mutates the DOM constantly.
     private const string ModelWatcherScript = """
         (() => {
             if (window.top !== window || window.__sedalyonModelWatch) return;
@@ -74,7 +65,6 @@ public sealed partial class WebViewCopilotService
 
     private void OnCopilotPageMessage(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
-        // Only our watcher, and only on Copilot's own pages.
         if (!IsOnCopilotDomain(args.Source))
             return;
 
@@ -96,10 +86,7 @@ public sealed partial class WebViewCopilotService
         }
     }
 
-    /// <summary>
-    /// Records what the picker shows. A missing picker (null) while the page re-renders keeps the last
-    /// model; a different chat path is reported as a chat change even when the model is the same.
-    /// </summary>
+    // A missing picker while the page re-renders keeps the last model.
     private void UpdateModel(string? model, string? url)
     {
         string? path = Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath.TrimEnd('/') : null;
@@ -187,7 +174,6 @@ public sealed partial class WebViewCopilotService
             if (await webView.ExecuteScriptAsync(click) != "true")
                 throw new InvalidOperationException($"Could not click {target.Name} in Copilot's model picker.");
 
-            // The picker's label is the proof: it is what the watcher and the next prompt go by.
             Stopwatch sw = Stopwatch.StartNew();
             while (sw.Elapsed < TimeSpan.FromSeconds(5))
             {
@@ -221,10 +207,7 @@ public sealed partial class WebViewCopilotService
         };
     }
 
-    /// <summary>
-    /// Opens the picker. A DOM click is enough for Fluent UI's menu trigger; if the menu does not
-    /// appear, a real mouse click is sent through the DevTools protocol, as for the Send button.
-    /// </summary>
+    // A DOM click usually opens Fluent UI's menu; the CDP mouse click is the fallback.
     private static async Task OpenModelMenuAsync(CoreWebView2 webView, CancellationToken ct)
     {
         string open = $$"""
@@ -308,7 +291,6 @@ public sealed partial class WebViewCopilotService
         return models;
     }
 
-    /// <summary>Closes the picker if it is still open: Escape on the menu first, then the button again as a toggle.</summary>
     private static async Task CloseModelMenuAsync(CoreWebView2 webView, CancellationToken ct)
     {
         string escape = $$"""

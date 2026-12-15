@@ -23,7 +23,6 @@ public sealed class ChangeSetServiceTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
-    /// <summary>Resolves file= against the temp folder, the way the workspace service does for disk files.</summary>
     private sealed class DiskResolver(string root) : IEditTargetResolver
     {
         public Task<(EditTarget? Target, string? Error)> ResolveTargetAsync(EditBlock block, CancellationToken ct = default)

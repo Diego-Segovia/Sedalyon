@@ -65,7 +65,7 @@
     border-left-color: var(--accent);
 }
 
-/* Staged change set: one card per file, diff collapsed until clicked. */
+/* Staged change set */
 .msg-diff {
     border-left-color: var(--accent);
     gap: 8px;
@@ -188,7 +188,7 @@
     color: var(--text-muted);
 }
 
-/* Busy line: a light sweep across the text, and dots that go . .. ... .. */
+/* Busy line */
 .msg-thinking {
     display: block;
     color: var(--text-muted);
@@ -444,7 +444,6 @@
         content: "· ";
     }
 
-/* Indicator dots: green = ready, amber pulsing = working, blue pulsing = needs sign-in, red = problem, grey = nothing. */
 .status-dot {
     width: 8px;
     height: 8px;

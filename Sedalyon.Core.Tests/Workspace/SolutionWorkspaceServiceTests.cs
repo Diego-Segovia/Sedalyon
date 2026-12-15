@@ -5,9 +5,7 @@ using Xunit.Abstractions;
 
 namespace Sedalyon.Core.Tests.Workspace;
 
-/// <summary>
-/// Loads this repository's own solution through MSBuildWorkspace. Slow (several seconds) and needs the .NET SDK.
-/// </summary>
+// Slow: loads this repository's own solution through MSBuildWorkspace.
 [Trait("Category", "Integration")]
 public class SolutionWorkspaceServiceTests(ITestOutputHelper output)
 {

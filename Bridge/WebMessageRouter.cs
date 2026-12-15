@@ -23,11 +23,10 @@ namespace Sedalyon.Bridge
         private readonly ChangeSetService _changes = new(
             workspace, workspace, new SnapshotStore(Path.Combine(SedalyonSettings.DataRoot, "snapshots")));
         private readonly SedalyonSettings _settings = SedalyonSettings.Load();
-        /// <summary>The latest reply's staged edits; a new reply with edits replaces it.</summary>
         private ChangeSet? _pending;
-        /// <summary>The latest staged set, even if nothing in it staged: /retry reports its failures.</summary>
+        // Kept even if nothing in it staged: /retry reports its failures.
         private ChangeSet? _lastStaged;
-        /// <summary>Set by /retry: the next reply's blocks are staged onto this set instead of replacing it.</summary>
+        // Set by /retry: the next reply's blocks are staged onto this set instead of replacing it.
         private ChangeSet? _stageOnto;
 
         public void Attach(CoreWebView2 webView)
@@ -50,10 +49,6 @@ namespace Sedalyon.Bridge
 
         private void PostModel() => PostMessage(new { type = "model", model = copilotService.CurrentModel });
 
-        /// <summary>
-        /// /model lists Copilot's models with the current one marked; /model NAME or NUMBER switches the
-        /// current chat to it. The list is read from the page's own picker, so new models show up by themselves.
-        /// </summary>
         private async Task HandleModelCommandAsync(string argument)
         {
             if (string.IsNullOrWhiteSpace(argument))
@@ -125,8 +120,6 @@ namespace Sedalyon.Bridge
             PostMessage(new { type = "reply", text = $"Copilot now uses {target.Name} for this chat.{RememberModel(target)}" });
         }
 
-        /// <summary>With AutoSetModel on, saves a /model choice as the startup default.</summary>
-        /// <returns>A sentence to add to the reply, or "" when nothing was saved.</returns>
         private string RememberModel(CopilotModel model)
         {
             if (!_settings.AutoSetModel)
@@ -141,10 +134,7 @@ namespace Sedalyon.Bridge
 
         private bool _defaultModelApplied;
 
-        /// <summary>
-        /// Once per run, the first time Copilot is ready: switches to the saved default model if AutoSetModel
-        /// is on. Later chats are left alone, since an existing chat keeps the model it was started with.
-        /// </summary>
+        // Once per run only: an existing chat keeps the model it was started with.
         private async void ApplyDefaultModelOnce()
         {
             if (_defaultModelApplied || copilotService.State != CopilotState.Ready)
@@ -195,9 +185,6 @@ namespace Sedalyon.Bridge
             }
         }
 
-        // ---------------------------------------------------------------- status bar and busy indicator
-
-        /// <summary>The status bar's Copilot dot: green only when a prompt can be sent right now.</summary>
         private void PostCopilotState() => PostMessage(new
         {
             type = "copilot",
@@ -216,10 +203,8 @@ namespace Sedalyon.Bridge
                 PostSolutionState("none");
         }
 
-        /// <summary>Shows the animated busy line with what is happening, e.g. "Loading Foo.sln".</summary>
         private void BeginBusy(string text) => PostMessage(new { type = "busy", value = true, text });
 
-        /// <summary>Updates the busy line's text while it is showing.</summary>
         private void Progress(string text) => PostMessage(new { type = "progress", text });
 
         private void EndBusy() => PostMessage(new { type = "busy", value = false });
@@ -363,13 +348,9 @@ namespace Sedalyon.Bridge
 
         private bool _startupDone;
 
-        /// <summary>
-        /// First page load: reports a broken settings file and reopens the saved solution. On a page reload
-        /// (the transcript is gone, the app state is not) only the status bar is refreshed.
-        /// </summary>
+        // On a page reload the transcript is gone but the app state is not: only the indicators are re-sent.
         private async Task OnPageReadyAsync()
         {
-            // Either way the page starts blank: send both indicators.
             PostCopilotState();
             PostModel();
             PostSolutionState();
@@ -421,7 +402,6 @@ namespace Sedalyon.Bridge
             SolutionLoadResult result;
             try
             {
-                // MSBuildWorkspace reports e.g. "Evaluate Sedalyon.Core (net10.0)" per project.
                 Progress<string> progress = new(step => Progress($"Loading {name}: {step}"));
                 // Off the UI thread: evaluation is out of process, but parsing the results is not.
                 result = await Task.Run(() => workspace.OpenAsync(argument, progress));
@@ -469,7 +449,6 @@ namespace Sedalyon.Bridge
             PostMessage(new { type = "reply", markdown = md.ToString() });
             PostSolutionState();
 
-            // Remember it, so the next start reopens it.
             if (!string.Equals(_settings.SolutionPath, result.SolutionPath, StringComparison.OrdinalIgnoreCase))
             {
                 _settings.SolutionPath = result.SolutionPath;
@@ -489,7 +468,6 @@ namespace Sedalyon.Bridge
             }
         }
 
-        /// <param name="busyText">What the busy line says until Copilot reports its own steps.</param>
         private async Task<string> SendToCopilotAsync(string prompt, string busyText)
         {
             BeginBusy(busyText);
@@ -505,7 +483,6 @@ namespace Sedalyon.Bridge
             }
         }
 
-        /// <summary>Shows the last reply's raw markdown exactly as received, so tag formatting can be inspected.</summary>
         private void PostRawReply()
         {
             if (_lastMarkdown is null)
@@ -522,10 +499,6 @@ namespace Sedalyon.Bridge
             PostMessage(new { type = "reply", markdown = $"Raw markdown of the last reply:\n\n{fence}text\n{_lastMarkdown}\n{fence}" });
         }
 
-        /// <summary>
-        /// Lists the reply's tagged blocks. With <paramref name="stage"/> and a loaded solution, stages them:
-        /// each block shows [ok] or [failed], the diff follows, and auto-apply runs if enabled and clean.
-        /// </summary>
         private async Task PostEditSummaryAsync(EditBlockParseResult parsed, bool stage)
         {
             bool hasApplicable = parsed.Blocks.Any(b => b.Op != EditOp.Context);
@@ -621,8 +594,6 @@ namespace Sedalyon.Bridge
             }
         }
 
-        // ---------------------------------------------------------------- change set commands
-
         private void PostDiff()
         {
             if (_pending is null || _pending.Files.Count == 0)
@@ -656,10 +627,7 @@ namespace Sedalyon.Bridge
             });
         }
 
-        /// <summary>
-        /// Sends Copilot the failed blocks' errors plus their files' current text, and stages the answer onto
-        /// the existing change set, so blocks that already staged are kept.
-        /// </summary>
+        // The answer is staged onto the existing change set, so blocks that already staged are kept.
         private async Task RetryFailedAsync()
         {
             if (_lastStaged is null || !workspace.IsLoaded)

@@ -2,7 +2,6 @@ using Sedalyon.Core.Protocol;
 
 namespace Sedalyon.Core.Tests.Protocol;
 
-/// <summary>Primary carrier: the tag in the fence info string.</summary>
 public class EditBlockParserTests
 {
     [Fact]
@@ -219,10 +218,7 @@ public class EditBlockParserTests
     }
 }
 
-/// <summary>
-/// Legacy v1 carrier: CommonMark reference-link comments. Copilot strips their label, so they are
-/// still parsed (to diagnose replies driven by an old stored contract) but no longer taught.
-/// </summary>
+// v1 reference-link tags are still parsed, to diagnose replies driven by an old stored contract.
 public class LegacyReferenceLinkTagTests
 {
     [Fact]

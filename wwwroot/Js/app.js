@@ -213,10 +213,6 @@ input.addEventListener('keydown', (e) => {
 
 let thinkingEl = null;
 
-/**
- * Shows or hides the busy line. The text says what is happening ("Loading Foo.sln into Roslyn");
- * CSS adds the shimmer and the bouncing dots, so trailing dots from the host are dropped.
- */
 function setThinking(isBusy, text) {
     if (isBusy) {
         if (!thinkingEl) {
@@ -235,6 +231,7 @@ function setThinking(isBusy, text) {
 
 function setThinkingText(text) {
     if (!thinkingEl) return;
+    // CSS animates its own dots.
     thinkingEl.querySelector('.thinking-text').textContent = text.replace(/(\.{3}|…)\s*$/, '');
 }
 
@@ -247,7 +244,6 @@ const COPILOT_LABELS = {
     unavailable: 'Copilot unavailable',
 };
 
-/** Sets a status bar indicator: its dot color comes from data-state in layout.css. */
 function setIndicator(id, state, text, title) {
     const item = document.getElementById(id);
     item.dataset.state = state;
@@ -326,7 +322,6 @@ function appendEditSummary(blocks, problems) {
     terminalBody.scrollTop = terminalBody.scrollHeight;
 }
 
-// Each staged file's card, by path, so later approve/apply messages update it in place.
 const fileCards = new Map();
 
 function runCommand(text) {

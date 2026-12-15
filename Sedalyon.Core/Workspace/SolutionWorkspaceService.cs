@@ -20,19 +20,10 @@ public sealed record SolutionLoadResult(
     TimeSpan Elapsed,
     string? Error = null);
 
-/// <summary>A file an edit block applies to, as currently on disk or in the loaded solution.</summary>
 /// <param name="RelativePath">Solution-relative, forward slashes.</param>
-/// <param name="Exists">False when the file is new (only valid for op=create, or a merge into a new file).</param>
-/// <param name="Encoding">The file's encoding on disk, kept when it is written back.</param>
 public sealed record EditTarget(string RelativePath, string FullPath, string Text, bool Exists, string? Note = null, Encoding? Encoding = null);
 
-/// <summary>
-/// Loads a solution with MSBuildWorkspace and resolves edit blocks to the files they change.
-/// </summary>
-/// <remarks>
-/// Roslyn 5 evaluates projects in an out-of-process BuildHost (shipped in the package's BuildHost-* folders),
-/// so MSBuild never loads into the app and Microsoft.Build.Locator is not needed. The machine needs a .NET SDK.
-/// </remarks>
+// Roslyn 5 evaluates projects in an out-of-process BuildHost, so Microsoft.Build.Locator is not needed; the machine needs a .NET SDK.
 public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver, ICompileChecker, IXamlChecker
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -43,9 +34,7 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
     public string? RootDirectory => SolutionPath is null ? null : Path.GetDirectoryName(SolutionPath);
     public bool IsLoaded => Solution is not null;
 
-    /// <summary>
-    /// Accepts a .sln, .slnx or .csproj path, or a folder holding exactly one solution (searched upward too).
-    /// </summary>
+    /// <summary>Also accepts a folder holding exactly one solution, searched upward.</summary>
     public static string? ResolveSolutionPath(string input, out string? error)
     {
         error = null;
@@ -131,7 +120,7 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         }
     }
 
-    /// <summary>Hand-written C# documents: excludes bin/obj and generated (*.g.cs, *.g.i.cs) files.</summary>
+    /// <summary>Excludes bin/obj and generated files.</summary>
     private static IEnumerable<Document> SourceDocuments(Solution solution) =>
         solution.Projects
             .SelectMany(p => p.Documents)
@@ -163,10 +152,7 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
             .FirstOrDefault(d => string.Equals(d.FilePath, full, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Finds the file a block applies to: the <c>file=</c> path, or, for a C# merge/remove without one,
-    /// the file declaring the block's type (the partial that already has the most of its members).
-    /// </summary>
+    /// <summary>Without <c>file=</c>, picks the partial of the block's type that already has the most of its members.</summary>
     public async Task<(EditTarget? Target, string? Error)> ResolveTargetAsync(EditBlock block, CancellationToken ct = default)
     {
         if (Solution is null || RootDirectory is null)
@@ -228,11 +214,7 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         return (new EditTarget(relative, best.Doc.FilePath!, diskText, true, note, diskEncoding), null);
     }
 
-    /// <summary>
-    /// Compiles the affected projects (and those depending on them) before and after the changes, and
-    /// returns only the errors the changes add. Comparing against "before" filters out errors the project
-    /// already had, such as WinUI generated-code noise.
-    /// </summary>
+    /// <summary>Compares with a compile before the changes, so errors the project already had are not reported.</summary>
     public async Task<IReadOnlyDictionary<string, List<string>>> FindNewErrorsAsync(
         IReadOnlyList<(string FullPath, string? OldText, string NewText)> changes, CancellationToken ct = default)
     {
@@ -333,10 +315,7 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
     private static bool IsXamlEvent(string name) =>
         XamlEvents.Contains(name) || XamlEventSuffixes.Any(s => name.EndsWith(s, StringComparison.Ordinal));
 
-    /// <summary>
-    /// Warns when x:Class names no type in the solution, or an event attribute (<c>Click="OnSave"</c>)
-    /// names no method in that type. Staged C# texts count, so a handler added in the same reply passes.
-    /// </summary>
+    /// <summary>Staged C# texts count, so a handler added in the same reply passes.</summary>
     public IReadOnlyList<string> CheckXaml(string xamlText, IReadOnlyDictionary<string, string> stagedTexts)
     {
         System.Xml.Linq.XDocument doc;
@@ -357,7 +336,6 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         string ns = dot < 0 ? "" : xClass[..dot];
         string name = xClass[(dot + 1)..];
 
-        // Every hand-written C# text, with staged versions replacing (or adding to) the solution's.
         Dictionary<string, string> texts = new(StringComparer.OrdinalIgnoreCase);
         foreach (Document d in SourceDocuments(Solution))
         {
@@ -376,7 +354,6 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         bool found = false;
         foreach (string text in texts.Values)
         {
-            // Cheap filter before parsing.
             if (!text.Contains(name, StringComparison.Ordinal))
                 continue;
             SyntaxNode root = CSharpSyntaxTree.ParseText(text, CSharpMemberMerger.ParseOptions).GetRoot();
@@ -410,7 +387,6 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         return warnings;
     }
 
-    /// <summary>The project whose folder most closely contains <paramref name="path"/>.</summary>
     private static Project? OwningProject(Solution solution, string path) =>
         solution.Projects
             .Where(p => p.FilePath is not null &&
@@ -418,10 +394,6 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
             .OrderByDescending(p => p.FilePath!.Length)
             .FirstOrDefault();
 
-    /// <summary>
-    /// Keeps the loaded solution in step with files Sedalyon wrote or restored, without a full reload.
-    /// New .cs files join their owning project; deleted ones leave it.
-    /// </summary>
     public void UpdateDocuments(IEnumerable<(string FullPath, string? Text)> files)
     {
         Solution? solution = Solution;
@@ -449,7 +421,6 @@ public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver,
         Solution = solution;
     }
 
-    /// <summary>Runs a C# merge or remove block against its target without writing anything.</summary>
     public async Task<(EditTarget? Target, CSharpEditResult? Result, string? Error)> PreviewCSharpAsync(EditBlock block, CancellationToken ct = default)
     {
         (EditTarget? target, string? error) = await ResolveTargetAsync(block, ct);

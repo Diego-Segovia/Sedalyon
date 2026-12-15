@@ -3,20 +3,12 @@ using Sedalyon.Core.Protocol;
 
 namespace Sedalyon.Core.Changes;
 
-/// <summary>
-/// Builds the prompt for <c>/retry</c>: tells Copilot which blocks failed and why, and includes the current
-/// text of their files so SEARCH lines can be copied exactly instead of guessed.
-/// </summary>
-/// <remarks>
-/// File text goes between plain BEGIN/END marker lines, not a code fence: Copilot's editor turns a line that
-/// starts with three backticks into a code block while the prompt is inserted.
-/// </remarks>
+// File text goes between BEGIN/END markers, not a code fence: Copilot's editor turns a line starting with ``` into a code block.
 public static class RetryPrompt
 {
-    /// <summary>M365 Copilot rejects very long prompts; files past this budget are left out with a note.</summary>
+    // M365 Copilot rejects very long prompts.
     public const int DefaultBudget = 12_000;
 
-    /// <param name="readFile">Returns a solution-relative file's current text, or null if it does not exist.</param>
     /// <returns>Null when no block failed.</returns>
     public static string? Build(ChangeSet set, Func<string, string?> readFile, int budget = DefaultBudget)
     {

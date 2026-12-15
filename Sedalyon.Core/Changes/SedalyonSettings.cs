@@ -2,35 +2,16 @@ using System.Text.Json;
 
 namespace Sedalyon.Core.Changes;
 
-/// <summary>
-/// User settings in <c>%LOCALAPPDATA%\Sedalyon\settings.json</c> (the app is unpackaged, so no ApplicationData).
-/// Set <c>SEDALYON_DATA</c> to keep settings and snapshots elsewhere.
-/// </summary>
-/// <example>
-/// <code>
-/// {
-///   "solutionPath": "D:\\Repos\\PracticeWpfApp\\PracticeWpfApp.sln",
-///   "autoApply": false,
-///   "autoSetModel": true,
-///   "defaultModel": { "id": "Reasoning", "name": "Think Deeper" }
-/// }
-/// </code>
-/// </example>
+// The app is unpackaged, so settings live under %LOCALAPPDATA% rather than ApplicationData; SEDALYON_DATA overrides it.
 public sealed class SedalyonSettings
 {
-    /// <summary>The solution loaded at startup; /sln replaces it. Null loads nothing.</summary>
     public string? SolutionPath { get; set; }
 
-    /// <summary>Apply a reply's edits right away when they stage with no failures and no new compile errors.</summary>
     public bool AutoApply { get; set; }
 
-    /// <summary>
-    /// Opt-in: every /model choice is saved as <see cref="DefaultModel"/>, and Copilot is switched to it
-    /// when the app starts. Off by default; while off, DefaultModel is neither updated nor used.
-    /// </summary>
+    /// <summary>Saves each /model choice as <see cref="DefaultModel"/> and selects it at startup.</summary>
     public bool AutoSetModel { get; set; }
 
-    /// <summary>The model chosen last with /model while <see cref="AutoSetModel"/> was on; null if none yet.</summary>
     public SavedModel? DefaultModel { get; set; }
 
     public static string DataRoot =>
@@ -49,11 +30,10 @@ public sealed class SedalyonSettings
         AllowTrailingCommas = true,
     };
 
-    /// <summary>Why the file could not be read (defaults are used instead); null when it loaded or did not exist.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? LoadError { get; private set; }
 
-    /// <summary>Loads the settings; a missing file gives defaults, an unreadable one sets <see cref="LoadError"/>.</summary>
+    /// <summary>Never throws: an unreadable file gives defaults and sets <see cref="LoadError"/>.</summary>
     public static SedalyonSettings Load()
     {
         try
@@ -81,8 +61,5 @@ public sealed class SedalyonSettings
     }
 }
 
-/// <summary>
-/// A Copilot model as saved in the settings. Id is the picker item's test id ("Reasoning"), matched first;
-/// Name ("Think Deeper") makes the file readable and is the fallback if Microsoft changes the ids.
-/// </summary>
+/// <summary>Id is matched first; Name is the fallback if Microsoft changes the ids.</summary>
 public sealed record SavedModel(string Id, string Name);

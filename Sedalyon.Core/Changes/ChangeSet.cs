@@ -3,20 +3,18 @@ using Sedalyon.Core.Protocol;
 
 namespace Sedalyon.Core.Changes;
 
-/// <summary>One file's pending change: the text on disk when staged and the text to write.</summary>
 public sealed class FileChange
 {
     public required string RelativePath { get; init; }
     public required string FullPath { get; init; }
-    /// <summary>Disk text when staged; null when the file is new.</summary>
+    /// <summary>Null when the file is new.</summary>
     public required string? OriginalText { get; init; }
     public required Encoding Encoding { get; init; }
     public required string NewText { get; set; }
 
-    /// <summary>Member-level changes from every block that touched the file.</summary>
     public List<string> Details { get; } = [];
     public List<string> Warnings { get; } = [];
-    /// <summary>Compile errors this change adds (not ones the project already had).</summary>
+    /// <summary>Only errors this change adds, not ones the project already had.</summary>
     public List<string> CompileErrors { get; } = [];
 
     public bool Approved { get; set; }
@@ -26,10 +24,8 @@ public sealed class FileChange
     public bool HasChanges => OriginalText != NewText;
 }
 
-/// <summary>What happened to one tagged block while staging.</summary>
 public sealed record BlockOutcome(EditBlock Block, string? File, bool Success, IReadOnlyList<string> Details);
 
-/// <summary>The edits from one Copilot reply, staged in memory until applied.</summary>
 public sealed class ChangeSet
 {
     public DateTimeOffset Created { get; } = DateTimeOffset.Now;
@@ -39,7 +35,6 @@ public sealed class ChangeSet
     public List<string> OtherCompileErrors { get; } = [];
     public bool CompileChecked { get; set; }
 
-    /// <summary>Every block staged and no new compile errors: safe to auto-apply.</summary>
     public bool IsClean =>
         Blocks.All(b => b.Success) &&
         Files.All(f => f.CompileErrors.Count == 0) &&

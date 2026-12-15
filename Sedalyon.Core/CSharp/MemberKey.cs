@@ -5,17 +5,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Sedalyon.Core.CSharp;
 
-/// <summary>
-/// Builds the identity used to match a member in a Copilot snippet with a member in the target file.
-/// </summary>
-/// <remarks>
-/// Overloadable members include normalized parameter types, so <c>Foo(System.String)</c> and
-/// <c>Foo(string)</c> match while <c>Foo(int)</c> does not. Types are compared by their rightmost
-/// name, without namespaces, because snippets often qualify types differently than the file does.
-/// </remarks>
+// Types are compared by their rightmost name because snippets often qualify types differently than the file does.
 internal static class MemberKey
 {
-    /// <summary>Returns one key per declared name; fields and event fields can declare several.</summary>
+    /// <summary>One key per declared name: a field declaration can declare several.</summary>
     public static IReadOnlyList<string> For(MemberDeclarationSyntax member) => member switch
     {
         MethodDeclarationSyntax m => [$"M:{Explicit(m.ExplicitInterfaceSpecifier)}{m.Identifier.ValueText}`{m.Arity}({Params(m.ParameterList)})"],
@@ -38,7 +31,6 @@ internal static class MemberKey
     public static int Arity(BaseTypeDeclarationSyntax type) =>
         type is TypeDeclarationSyntax t ? t.Arity : 0;
 
-    /// <summary>Signature text for messages, e.g. <c>OnSaveClicked(object, RoutedEventArgs)</c>.</summary>
     public static string Describe(MemberDeclarationSyntax member) => member switch
     {
         MethodDeclarationSyntax m => $"{m.Identifier.ValueText}{m.TypeParameterList}({ParamsForDisplay(m.ParameterList)})",
@@ -58,7 +50,6 @@ internal static class MemberKey
     private static string ParamsForDisplay(BaseParameterListSyntax list) =>
         string.Join(", ", list.Parameters.Select(p => p.Type?.ToString() ?? "?"));
 
-    /// <summary>Normalized parameter list: modifiers that change the signature, then the type.</summary>
     public static string Params(BaseParameterListSyntax list) =>
         string.Join(",", list.Parameters.Select(Param));
 
@@ -78,7 +69,6 @@ internal static class MemberKey
     private static string Explicit(ExplicitInterfaceSpecifierSyntax? spec) =>
         spec is null ? "" : Type(spec.Name) + ".";
 
-    /// <summary>Normalizes a type so equivalent spellings compare equal.</summary>
     public static string Type(TypeSyntax type) => type switch
     {
         PredefinedTypeSyntax p => PredefinedName(p.Keyword.Kind()) ?? p.Keyword.ValueText,

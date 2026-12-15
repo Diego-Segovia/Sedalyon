@@ -5,14 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Sedalyon.Core.CSharp;
 
-/// <summary>
-/// Applies Copilot's C# <c>merge</c> and <c>remove</c> blocks to a file at member level.
-/// </summary>
-/// <remarks>
-/// Works on text, not on a reformatted tree: each matched member's span is replaced with the snippet's
-/// member re-indented to the file's style, and new members are spliced in at line boundaries. Every byte
-/// outside the edited spans stays identical, and no workspace is needed.
-/// </remarks>
+// Splices text instead of reformatting a tree, so every byte outside the edited members stays identical.
 public static class CSharpMemberMerger
 {
     internal static readonly CSharpParseOptions ParseOptions =
@@ -20,9 +13,6 @@ public static class CSharpMemberMerger
 
     private const string WrapperTypeName = "__SedalyonSnippet";
 
-    /// <summary>
-    /// Merges a snippet (namespace + type declarations holding only new or changed members) into <paramref name="targetText"/>.
-    /// </summary>
     public static CSharpEditResult Merge(string targetText, string snippetText)
     {
         Session s = new(targetText);
@@ -43,10 +33,7 @@ public static class CSharpMemberMerger
         return s.Finish();
     }
 
-    /// <summary>
-    /// Removes members listed one per line, e.g. <c>MainPage.OnOldHandler(object, RoutedEventArgs)</c>,
-    /// <c>OnOldHandler</c> or <c>MainPage.Title</c>.
-    /// </summary>
+    /// <summary>One signature per line: <c>MainPage.OnOldHandler(object, RoutedEventArgs)</c>, <c>OnOldHandler</c> or <c>MainPage.Title</c>.</summary>
     public static CSharpEditResult Remove(string targetText, string signatures)
     {
         Session s = new(targetText);
@@ -60,10 +47,7 @@ public static class CSharpMemberMerger
         return s.Finish();
     }
 
-    /// <summary>
-    /// Type names a merge snippet declares at top level, or for a remove block, the type qualifiers
-    /// of its signatures. Used to find the target file when the tag has no <c>file=</c>.
-    /// </summary>
+    /// <summary>Used to find the target file when the tag has no <c>file=</c>.</summary>
     public static IReadOnlyList<(string Name, int Arity)> ReferencedTypes(string body, bool isRemove)
     {
         if (isRemove)
@@ -81,10 +65,7 @@ public static class CSharpMemberMerger
         return [.. TopLevelTypes(snippet).Select(t => (TypeName(t), TypeArity(t))).Distinct()];
     }
 
-    /// <summary>
-    /// How many of the snippet's members already exist in <paramref name="targetText"/>. Picks between
-    /// partial declarations of the same type in different files.
-    /// </summary>
+    /// <summary>Picks between partial declarations of the same type in different files.</summary>
     public static int CountMatchingMembers(string targetText, string snippetText)
     {
         if (!TryParseSnippet(snippetText, out CompilationUnitSyntax? snippet, out _, out _))
@@ -97,8 +78,6 @@ public static class CSharpMemberMerger
             .SelectMany(t => t.Members)
             .Count(m => MemberKey.For(m).Any(targetKeys.Contains));
     }
-
-    // ---------------------------------------------------------------- snippet parsing
 
     private static bool TryParseSnippet(
         string text,
@@ -116,8 +95,7 @@ public static class CSharpMemberMerger
             return errors.Count == 0;
         }
 
-        // No type declaration: Copilot sent bare members. Wrap them in a class so they parse as members,
-        // keeping any usings outside it.
+        // Bare members: wrap them in a class so they parse as members.
         int usingsEnd = root.Usings.Count > 0 ? root.Usings[^1].FullSpan.End : 0;
         string wrappedText = text[..usingsEnd] + $"class {WrapperTypeName}\n{{\n" + text[usingsEnd..] + "\n}\n";
         CompilationUnitSyntax wrappedRoot = (CompilationUnitSyntax)CSharpSyntaxTree.ParseText(wrappedText, ParseOptions).GetRoot();
@@ -143,7 +121,6 @@ public static class CSharpMemberMerger
             .Take(5)
             .Select(d => $"line {d.Location.GetLineSpan().StartLinePosition.Line + 1}: {d.GetMessage()}")];
 
-    /// <summary>Types (and delegates) declared directly in the compilation unit or a namespace.</summary>
     private static IEnumerable<MemberDeclarationSyntax> TopLevelTypes(SyntaxNode root) =>
         root.DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)
             .OfType<MemberDeclarationSyntax>()
@@ -184,7 +161,6 @@ public static class CSharpMemberMerger
         }
         else if (bracket >= 0 && line.EndsWith(']'))
         {
-            // Indexer: this[int]
             parameters = line[(bracket + 1)..^1];
             head = line[..bracket];
         }
@@ -237,7 +213,6 @@ public static class CSharpMemberMerger
         return name[..lt];
     }
 
-    /// <summary>Start of the comments directly above a member (no blank line or directive in between), or null.</summary>
     private static int? AttachedCommentStart(SyntaxNode node)
     {
         int? start = null;
@@ -280,23 +255,14 @@ public static class CSharpMemberMerger
         _ => 5,
     };
 
-    // ---------------------------------------------------------------- session
-
     private enum AnchorMode
     {
-        /// <summary>At the start of the line after an existing member: a blank line, then the member.</summary>
         AfterMember,
-        /// <summary>At the start of an existing member's first line: the member, then a blank line.</summary>
         BeforeMember,
-        /// <summary>At the start of the line holding a type's closing brace, in a type with no members.</summary>
         EmptyBody,
-        /// <summary>At a closing brace that shares its line with other code.</summary>
         InlineBrace,
-        /// <summary>At the end of the file.</summary>
         EndOfFile,
-        /// <summary>Using directives inserted before or after an existing using.</summary>
         UsingLine,
-        /// <summary>Using directives at the top of a file that has none: the usings, then a blank line.</summary>
         UsingBlock,
     }
 
@@ -330,8 +296,6 @@ public static class CSharpMemberMerger
             _errors.AddRange(errors);
             return new CSharpEditResult(false, _original, [], _errors, _warnings);
         }
-
-        // ------------------------------------------------------------ usings
 
         public void MergeUsings(CompilationUnitSyntax snippet)
         {
@@ -394,8 +358,6 @@ public static class CSharpMemberMerger
             return $"{group}{system}{name.ToLowerInvariant()}";
         }
 
-        // ------------------------------------------------------------ type resolution
-
         public void MergeTopLevelType(MemberDeclarationSyntax snippetType)
         {
             string ns = NamespaceOf(snippetType);
@@ -430,7 +392,6 @@ public static class CSharpMemberMerger
             MergeType(snippetType, match);
         }
 
-        /// <summary>Bare members (no type in the snippet) go into the file's only top-level type.</summary>
         public void MergeIntoSoleType(TypeDeclarationSyntax wrapper)
         {
             List<TypeDeclarationSyntax> candidates = [.. TopLevelTypes(_target).OfType<TypeDeclarationSyntax>()];
@@ -475,8 +436,6 @@ public static class CSharpMemberMerger
 
         private static string FullName(BaseNamespaceDeclarationSyntax n) =>
             string.Join(".", n.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(x => x.Name.ToString()));
-
-        // ------------------------------------------------------------ type merge
 
         private void MergeType(MemberDeclarationSyntax snippetType, MemberDeclarationSyntax targetType)
         {
@@ -536,7 +495,7 @@ public static class CSharpMemberMerger
                         break;
 
                     case 1 when m is BaseTypeDeclarationSyntax and not EnumDeclarationSyntax && matches[0] is TypeDeclarationSyntax:
-                        MergeType(m, matches[0]); // nested type: merge its members rather than replace it
+                        MergeType(m, matches[0]);
                         break;
 
                     case 1 when m is BaseFieldDeclarationSyntax && !MemberKey.For(matches[0]).ToHashSet().SetEquals(keys):
@@ -677,8 +636,6 @@ public static class CSharpMemberMerger
             _changes.Add(new MemberChange(kind, typeName, member));
         }
 
-        // ------------------------------------------------------------ remove
-
         public void RemoveSignature(string line)
         {
             (string? qualifier, string rawName, string? parameters) = SplitSignature(line);
@@ -690,7 +647,6 @@ public static class CSharpMemberMerger
                     ? SyntaxFactory.ParseBracketedParameterList("[" + parameters + "]")
                     : SyntaxFactory.ParseParameterList("(" + parameters + ")"));
 
-            // A method named without parentheses matches when it is not overloaded (ambiguity is reported below).
             List<(MemberDeclarationSyntax Member, string Type)> candidates = [];
             foreach (TypeDeclarationSyntax type in _target.DescendantNodes().OfType<TypeDeclarationSyntax>())
             {
@@ -760,7 +716,6 @@ public static class CSharpMemberMerger
             }
         }
 
-        /// <summary>Removes the member with its attached comments and whole lines, collapsing a leftover double blank line.</summary>
         private RawEdit RemovalEdit(MemberDeclarationSyntax target)
         {
             int start = AttachedCommentStart(target) ?? target.SpanStart;
@@ -783,8 +738,6 @@ public static class CSharpMemberMerger
 
             return new RawEdit(start, end, "", _seq++);
         }
-
-        // ------------------------------------------------------------ finish
 
         public CSharpEditResult Finish()
         {
@@ -810,12 +763,10 @@ public static class CSharpMemberMerger
                 // After a member on the file's last line, which has no newline to start the next line from.
                 if (anchor.Mode == AnchorMode.AfterMember && anchor.Position == _original.Length && !_original.EndsWith('\n'))
                     text = nl + text;
-                // Inserts sort after a replacement or removal that ends at the same position.
                 _edits.Add(new RawEdit(anchor.Position, anchor.Position, text, int.MaxValue / 2 + _edits.Count));
             }
 
-            // At one offset, zero-width inserts go first: a member added after X lands before the
-            // replacement of the member that follows X.
+            // At one offset, inserts go first: a member added after X must land before the replacement of X's successor.
             List<RawEdit> ordered = [.. _edits.OrderBy(e => e.Start).ThenBy(e => e.End > e.Start ? 1 : 0).ThenBy(e => e.Seq)];
             StringBuilder sb = new(_original.Length + 256);
             int cursor = 0;

@@ -10,14 +10,7 @@ public sealed record SearchReplaceResult(
     IReadOnlyList<string> Details,
     IReadOnlyList<string> Errors);
 
-/// <summary>
-/// Applies <c>&lt;&lt;&lt;&lt;&lt;&lt;&lt; SEARCH / ======= / &gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</c> hunks to a text file.
-/// </summary>
-/// <remarks>
-/// Each hunk is tried as an exact match, then as a line match ignoring leading/trailing whitespace (the
-/// replacement is re-indented to the file). A match must be unique. Hunks apply in order to one buffer,
-/// and if any hunk fails nothing is applied.
-/// </remarks>
+/// <summary>Each hunk must match uniquely; if any hunk fails nothing is applied.</summary>
 public static class SearchReplaceApplier
 {
     public static (List<SearchReplaceHunk> Hunks, List<string> Errors) ParseHunks(string body)
@@ -134,7 +127,6 @@ public static class SearchReplaceApplier
             return null;
         }
 
-        // 1. Exact match.
         List<int> exact = AllIndexes(buffer, search);
         if (exact.Count == 1)
         {
@@ -161,7 +153,7 @@ public static class SearchReplaceApplier
             return null;
         }
 
-        // 2. Whole lines, ignoring leading/trailing whitespace.
+        // Fallback: whole lines, ignoring surrounding whitespace; the replacement is re-indented to the file.
         string[] fileLines = buffer.Split('\n');
         string[] searchLines = TrimBlankEdges(hunk.Search.Split('\n'));
         string[] fileTrim = [.. fileLines.Select(l => l.Trim())];
@@ -202,7 +194,7 @@ public static class SearchReplaceApplier
             return null;
         }
 
-        // 3. No match: point at the closest region so the mistake is easy to see.
+        // No match: report the closest region.
         errors.Add($"hunk {hunk.Number}: SEARCH text not found in the file. {NearestMatch(fileTrim, searchTrim)}");
         return null;
     }

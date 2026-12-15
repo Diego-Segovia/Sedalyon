@@ -1,19 +1,11 @@
 namespace Sedalyon.Core.Copilot;
 
-/// <summary>
-/// One entry of Copilot's model picker, e.g. Id "Reasoning", Name "Think Deeper",
-/// Description "Think longer for better answers". Id comes from the item's data-testid.
-/// </summary>
+/// <summary>Id comes from the picker item's data-testid, e.g. "Reasoning" for "Think Deeper".</summary>
 public sealed record CopilotModel(string Id, string Name, string? Description, bool IsCurrent);
 
 public static class CopilotModelMatcher
 {
-    /// <summary>
-    /// Finds the model the user means by <paramref name="query"/>: its number in the list (1-based),
-    /// its name or id ("think deeper", "reasoning"), or the start of either or of a word in the name
-    /// ("think", "quick", "deep"). Case, spaces and punctuation are ignored.
-    /// </summary>
-    /// <returns>The model, or null with <paramref name="error"/> saying why: no match, or more than one.</returns>
+    /// <summary>Accepts a 1-based number, a name or id, or the start of a word in the name.</summary>
     public static CopilotModel? Match(IReadOnlyList<CopilotModel> models, string query, out string? error)
     {
         error = null;

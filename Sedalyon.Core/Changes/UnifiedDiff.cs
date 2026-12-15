@@ -4,7 +4,6 @@ using DiffPlex.Model;
 
 namespace Sedalyon.Core.Changes;
 
-/// <summary>Line diff in unified format (<c>@@ -a,n +b,m @@</c> hunks with context lines).</summary>
 public static class UnifiedDiff
 {
     public sealed record Result(string Text, int Added, int Removed);
@@ -32,7 +31,6 @@ public static class UnifiedDiff
 
         for (int i = 0; i < blocks.Count;)
         {
-            // Blocks closer than two contexts apart share a hunk.
             int j = i;
             while (j + 1 < blocks.Count &&
                    blocks[j + 1].DeleteStartA - (blocks[j].DeleteStartA + blocks[j].DeleteCountA) <= 2 * context)

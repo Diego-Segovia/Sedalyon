@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Sedalyon.Core.Changes;
 
-/// <summary>Reads and writes text files byte-faithfully: the encoding and BOM a file had are kept.</summary>
+/// <summary>Keeps the encoding and BOM a file had.</summary>
 public static class DiskText
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -17,7 +17,6 @@ public static class DiskText
         return (encoding.GetString(bytes, preamble, bytes.Length - preamble), encoding);
     }
 
-    /// <summary>Encoding for a new file: UTF-8 without BOM.</summary>
     public static Encoding DefaultEncoding => Utf8NoBom;
 
     private static Encoding DetectEncoding(byte[] b)
@@ -33,7 +32,6 @@ public static class DiskText
 
     public static byte[] Encode(string text, Encoding encoding) => [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
 
-    /// <summary>Writes through a temp file in the same folder, so a crash never leaves a half-written file.</summary>
     public static void WriteAtomic(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -44,7 +42,6 @@ public static class DiskText
 
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    /// <summary>The newline style of a file next to <paramref name="path"/>, for new files; else the OS default.</summary>
     public static string NewLineNear(string path)
     {
         string? dir = Path.GetDirectoryName(path);

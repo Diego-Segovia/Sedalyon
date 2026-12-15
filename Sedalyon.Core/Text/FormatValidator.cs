@@ -4,7 +4,6 @@ using System.Xml.Linq;
 
 namespace Sedalyon.Core.Text;
 
-/// <summary>Checks that an edited XML-family or JSON file still parses.</summary>
 public static class FormatValidator
 {
     private static readonly HashSet<string> XmlExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -19,7 +18,7 @@ public static class FormatValidator
         AllowTrailingCommas = true,
     };
 
-    /// <summary>Returns the parse error, or null if the file parses or its format is not checked.</summary>
+    /// <returns>Null if the file parses or its format is not checked.</returns>
     public static string? Validate(string path, string text)
     {
         string ext = Path.GetExtension(path);

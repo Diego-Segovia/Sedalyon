@@ -57,10 +57,7 @@ public sealed partial class WebViewCopilotService : ICopilotService
         _coreWebView.Navigate(CopilotUrl);
     }
 
-    /// <summary>
-    /// Polls for the chat box: Copilot is Ready only once it is on the page. A newer probe or a running
-    /// prompt cancels an older probe.
-    /// </summary>
+    // A newer probe or a running prompt cancels an older probe.
     private async Task ProbeReadyAsync()
     {
         if (_coreWebView is null)
@@ -204,7 +201,7 @@ public sealed partial class WebViewCopilotService : ICopilotService
             }
             else
             {
-                // The page may still be fine (e.g. a timeout); the probe turns it back to Ready if the chat box is there.
+                // After a timeout the page may still be fine; the probe finds out.
                 SetState(CopilotState.Loading);
                 _ = ProbeReadyAsync();
             }

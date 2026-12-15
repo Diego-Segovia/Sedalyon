@@ -5,14 +5,12 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Sedalyon.Core.CSharp;
 
-/// <summary>Line, indentation and newline helpers for splicing snippet text into a file.</summary>
 internal sealed class TextLayout
 {
     private const int TabWidth = 4;
 
     public string Text { get; }
     public string NewLine { get; }
-    /// <summary>One indentation level: a tab, or a run of spaces.</summary>
     public string IndentUnit { get; }
 
     public TextLayout(string text)
@@ -30,7 +28,6 @@ internal sealed class TextLayout
         return i;
     }
 
-    /// <summary>Position just past the newline that ends the line containing <paramref name="position"/>.</summary>
     public int NextLineStart(int position)
     {
         int i = position;
@@ -39,7 +36,6 @@ internal sealed class TextLayout
         return i < Text.Length ? i + 1 : i;
     }
 
-    /// <summary>True when only spaces or tabs precede <paramref name="position"/> on its line.</summary>
     public bool StartsLine(int position)
     {
         for (int i = LineStart(position); i < position; i++)
@@ -50,7 +46,6 @@ internal sealed class TextLayout
         return true;
     }
 
-    /// <summary>True when only whitespace follows <paramref name="position"/> on its line.</summary>
     public bool EndsLine(int position)
     {
         for (int i = position; i < Text.Length && Text[i] != '\n'; i++)
@@ -95,7 +90,6 @@ internal sealed class TextLayout
         return crlf >= lf && crlf > 0 ? "\r\n" : lf > 0 ? "\n" : Environment.NewLine;
     }
 
-    /// <summary>Picks tab vs spaces by majority, and the space width by the most common indentation step.</summary>
     private static string DetectIndentUnit(string text)
     {
         int tabLines = 0, spaceLines = 0;
@@ -128,11 +122,7 @@ internal sealed class TextLayout
         return new string(' ', step);
     }
 
-    /// <summary>
-    /// Re-indents <paramref name="snippet"/>[start..end) so its first line sits at <paramref name="targetIndent"/>,
-    /// rescaling deeper levels to this file's indentation unit and converting newlines.
-    /// Lines that begin inside a multi-line string literal are left untouched.
-    /// </summary>
+    /// <summary>Lines that begin inside a multi-line string literal are left untouched.</summary>
     /// <param name="start">Must be the start of a line in the snippet, or the first non-blank character of one.</param>
     public string Reindent(SyntaxNode snippetRoot, int start, int end, string targetIndent)
     {
@@ -149,7 +139,6 @@ internal sealed class TextLayout
             pos = nl < 0 ? end : nl + 1;
         }
 
-        // Trailing blank lines carry no content.
         while (lines.Count > 0 && lines[^1].Line.Trim().Length == 0)
             lines.RemoveAt(lines.Count - 1);
         if (lines.Count == 0)
@@ -213,7 +202,6 @@ internal sealed class TextLayout
         return unit is int.MaxValue or > 8 ? TabWidth : unit;
     }
 
-    /// <summary>Line starts that fall inside a multi-line string, where whitespace is content.</summary>
     private static HashSet<int> ProtectedLineStarts(SyntaxNode root, int start, int end)
     {
         HashSet<int> result = [];

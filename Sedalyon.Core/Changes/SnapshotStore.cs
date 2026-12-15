@@ -4,18 +4,13 @@ namespace Sedalyon.Core.Changes;
 
 public sealed record SnapshotEntry(string FullPath, bool Existed, string? Backup, string WrittenHash);
 
-/// <summary>Outcome of an undo or a redo.</summary>
 public sealed record UndoResult(bool Success, IReadOnlyList<string> Restored, IReadOnlyList<string> Deleted, IReadOnlyList<string> Conflicts, string? Error)
 {
-    /// <summary>Files whose text changed, with the text now on disk (null when deleted), to refresh the workspace.</summary>
+    /// <summary>A null text means the file was deleted.</summary>
     public IReadOnlyList<(string FullPath, string? Text)> NewContents { get; init; } = [];
 }
 
-/// <summary>
-/// Saves the originals before each apply, so <c>/undo</c> can restore them, and keeps what an undo replaced,
-/// so <c>/redo</c> can put it back. Layout: <c>Root/&lt;id&gt;/</c> is the undo stack (newest last),
-/// <c>Root/redo/&lt;undo time&gt;-&lt;id&gt;/</c> the redo stack. A new apply clears the redo stack.
-/// </summary>
+// Undo stack: Root/<id>/, newest last. Redo stack: Root/redo/<undo time>-<id>/, cleared by a new apply.
 public sealed class SnapshotStore(string root, int keep = 30)
 {
     private const string ManifestName = "manifest.json";
@@ -31,7 +26,6 @@ public sealed class SnapshotStore(string root, int keep = 30)
 
         public string Id => Path.GetFileName(_dir);
 
-        /// <summary>Records a file before it is written. Copies the current bytes when the file exists.</summary>
         public void Add(string fullPath, byte[] bytesToWrite)
         {
             string? backup = null;
@@ -62,7 +56,6 @@ public sealed class SnapshotStore(string root, int keep = 30)
         return new Builder(dir);
     }
 
-    /// <summary>Removes a snapshot whose apply wrote nothing.</summary>
     public void Discard(Builder builder) => TryDelete(Path.Combine(Root, builder.Id));
 
     public int Count => Snapshots().Count;
@@ -81,11 +74,7 @@ public sealed class SnapshotStore(string root, int keep = 30)
             TryDelete(old);
     }
 
-    /// <summary>
-    /// Restores the newest snapshot. Files edited since the apply are reported as conflicts and nothing is
-    /// restored, unless <paramref name="force"/> is set. The bytes the undo replaces are kept, and the snapshot
-    /// moves to the redo stack, so <see cref="RedoLatest"/> can put them back.
-    /// </summary>
+    /// <summary>Restores nothing if a file was edited since the apply, unless <paramref name="force"/> is set.</summary>
     public UndoResult UndoLatest(bool force)
     {
         string? dir = Snapshots().LastOrDefault();
@@ -109,7 +98,6 @@ public sealed class SnapshotStore(string root, int keep = 30)
         {
             SnapshotEntry e = entries[i];
 
-            // Keep what is on disk now (normally the applied text) for /redo.
             string? saved = null;
             if (File.Exists(e.FullPath))
             {
@@ -126,16 +114,13 @@ public sealed class SnapshotStore(string root, int keep = 30)
         Directory.CreateDirectory(RedoRoot);
         string target;
         while (Directory.Exists(target = Path.Combine(RedoRoot, $"{Stamp()}-{Path.GetFileName(dir)}")))
-            Thread.Sleep(1); // the stamp orders the redo stack, so wait for a fresh millisecond
+            Thread.Sleep(1); // the stamp orders the redo stack
         Directory.Move(dir, target);
 
         return r.Result(conflicts);
     }
 
-    /// <summary>
-    /// Re-applies the most recently undone snapshot. Refused when a file changed after the undo, unless
-    /// <paramref name="force"/>. The snapshot returns to the undo stack.
-    /// </summary>
+    /// <summary>Restores nothing if a file was edited since the undo, unless <paramref name="force"/> is set.</summary>
     public UndoResult RedoLatest(bool force)
     {
         string? dir = RedoSnapshots().LastOrDefault();
@@ -162,7 +147,6 @@ public sealed class SnapshotStore(string root, int keep = 30)
             File.Delete(file);
         File.Delete(Path.Combine(dir, RedoManifestName));
 
-        // "<stamp>-<id>": the snapshot goes back under its original id.
         string id = Path.GetFileName(dir)[(StampLength + 1)..];
         Directory.Move(dir, Path.Combine(Root, id));
 
@@ -171,18 +155,16 @@ public sealed class SnapshotStore(string root, int keep = 30)
 
     public int RedoCount => RedoSnapshots().Count;
 
-    /// <summary>A new apply starts a new history: what was undone can no longer be redone.</summary>
     private void ClearRedo()
     {
         if (Directory.Exists(RedoRoot))
             TryDelete(RedoRoot);
     }
 
-    /// <param name="Saved">Copy of the file as it was just before the undo; null if it did not exist.</param>
-    /// <param name="AfterUndoHash">Hash of what the undo wrote; null if the undo deleted the file.</param>
+    /// <param name="Saved">Null if the file did not exist before the undo.</param>
+    /// <param name="AfterUndoHash">Null if the undo deleted the file.</param>
     private sealed record RedoEntry(string FullPath, string? Saved, string? AfterUndoHash);
 
-    /// <summary>Writes or deletes files and collects what changed.</summary>
     private sealed class Restorer
     {
         private readonly List<string> _restored = [], _deleted = [];

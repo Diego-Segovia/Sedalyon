@@ -2,7 +2,7 @@ using Sedalyon.Core.Changes;
 
 namespace Sedalyon.Core.Tests.Changes;
 
-/// <summary>Uses SEDALYON_DATA to point the settings at a temp folder; serialized because it sets a process variable.</summary>
+// Serialized because SEDALYON_DATA is a process-wide variable.
 [Collection("SettingsFile")]
 public sealed class SedalyonSettingsTests : IDisposable
 {
