@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.Web.WebView2.Core;
 using Sedalyon.Core.Changes;
+using Sedalyon.Core.Context;
 using Sedalyon.Core.Copilot;
 using Sedalyon.Core.Protocol;
 using Sedalyon.Core.Workspace;
@@ -28,6 +29,10 @@ namespace Sedalyon.Bridge
         private ChangeSet? _lastStaged;
         // Set by /retry: the next reply's blocks are staged onto this set instead of replacing it.
         private ChangeSet? _stageOnto;
+        // Queries, not texts: they are looked up again when the prompt is sent, so an apply in between is seen.
+        private readonly List<ContextEntry> _context = [];
+
+        private sealed record ContextEntry(string Query, string Label, int Chars);
 
         public void Attach(CoreWebView2 webView)
         {
@@ -239,7 +244,7 @@ namespace Sedalyon.Bridge
                         return;
                     }
 
-                    await HandlePromptAsync(prompt);
+                    await HandleUserPromptAsync(prompt);
                 }
             }
             catch (Exception ex)
@@ -314,6 +319,10 @@ namespace Sedalyon.Bridge
                     await HandleModelCommandAsync(argument);
                     break;
 
+                case "/context":
+                    await HandleContextCommandAsync(argument);
+                    break;
+
                 default:
                     PostMessage(new { type = "reply", text = $"{command} is not implemented yet." });
                     break;
@@ -337,6 +346,166 @@ namespace Sedalyon.Bridge
             });
         }
 
+        private async Task HandleContextCommandAsync(string argument)
+        {
+            string[] words = argument.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string verb = words.Length > 0 ? words[0].ToLowerInvariant() : "";
+
+            if (verb == "")
+            {
+                PostContextList();
+                return;
+            }
+
+            if (verb == "clear")
+            {
+                _context.Clear();
+                PostContextState();
+                PostMessage(new { type = "reply", text = "Context cleared." });
+                return;
+            }
+
+            if (verb == "remove")
+            {
+                string target = words.Length > 1 ? words[1] : "";
+                int index = int.TryParse(target, out int n) ? n - 1
+                    : _context.FindIndex(c => c.Query.Equals(target, StringComparison.OrdinalIgnoreCase) || c.Label.Equals(target, StringComparison.OrdinalIgnoreCase));
+                if (index < 0 || index >= _context.Count)
+                {
+                    PostMessage(new { type = "reply", text = $"No attached context matches \"{target}\". /context lists them." });
+                    return;
+                }
+                ContextEntry removed = _context[index];
+                _context.RemoveAt(index);
+                PostContextState();
+                PostMessage(new { type = "reply", text = $"Removed {removed.Label} from the context." });
+                return;
+            }
+
+            if (!workspace.IsLoaded)
+            {
+                PostMessage(new { type = "reply", text = "Load a solution with /sln first: /context looks code up in it." });
+                return;
+            }
+
+            List<string> added = [];
+            foreach (string query in argument.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries))
+            {
+                ContextLookup lookup = await Task.Run(() => workspace.FindContextAsync(query));
+                if (lookup.Error is not null)
+                {
+                    PostMessage(new { type = "reply", text = $"[Error] {lookup.Error}" });
+                    continue;
+                }
+                if (_context.Any(c => c.Label.Equals(lookup.Label, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                _context.Add(new ContextEntry(query, lookup.Label, lookup.Chars));
+                added.Add($"{lookup.Label} ({string.Join(", ", lookup.Files.Select(f => f.RelativePath))}, {lookup.Chars:N0} chars)");
+            }
+
+            PostContextState();
+            if (added.Count > 0)
+            {
+                PostMessage(new
+                {
+                    type = "reply",
+                    text = $"Attached to your next prompt: {string.Join("; ", added)}." + await BudgetNoteAsync()
+                });
+            }
+        }
+
+        private async Task<string> BudgetNoteAsync()
+        {
+            (List<ContextFile>? files, _) = await LookUpContextAsync();
+            if (files is null)
+                return "";
+            ContextPromptResult trial = ContextPrompt.Build("", files, _settings.ContextBudget);
+            if (trial.Error is not null)
+                return $" It is over the {_settings.ContextBudget:N0}-character limit even with method bodies left out: /context remove something, or raise /settings contextbudget.";
+            if (trial.Stripped.Count > 0)
+                return $" To fit the {_settings.ContextBudget:N0}-character limit, method bodies in {string.Join(", ", trial.Stripped)} will be left out.";
+            return "";
+        }
+
+        private async Task<(List<ContextFile>? Files, string? Error)> LookUpContextAsync()
+        {
+            List<ContextFile> files = [];
+            foreach (ContextEntry entry in _context)
+            {
+                ContextLookup lookup = await Task.Run(() => workspace.FindContextAsync(entry.Query));
+                if (lookup.Error is not null)
+                    return (null, $"/context {entry.Query}: {lookup.Error}");
+                files.AddRange(lookup.Files);
+            }
+            return (files, null);
+        }
+
+        private void PostContextList()
+        {
+            if (_context.Count == 0)
+            {
+                PostMessage(new { type = "reply", text = "No context attached. /context FILE, TYPE or TYPE.MEMBER attaches current code to your next prompt." });
+                return;
+            }
+            StringBuilder md = new("Attached to your next prompt:\n\n");
+            for (int i = 0; i < _context.Count; i++)
+                md.Append($"{i + 1}. {_context[i].Label} ({_context[i].Chars:N0} chars)\n");
+            md.Append($"\nLimit: {_settings.ContextBudget:N0} characters with your prompt. `/context remove N` or `/context clear` to change it.");
+            PostMessage(new { type = "reply", markdown = md.ToString() });
+        }
+
+        private void PostContextState() => PostMessage(new
+        {
+            type = "context",
+            items = _context.Select(c => new { label = c.Label, chars = c.Chars }),
+            budget = _settings.ContextBudget
+        });
+
+        private async Task HandleUserPromptAsync(string prompt)
+        {
+            if (_context.Count == 0)
+            {
+                await HandlePromptAsync(prompt);
+                return;
+            }
+            if (!workspace.IsLoaded)
+            {
+                PostMessage(new { type = "reply", text = "The attached context needs the solution: load it with /sln, or /context clear to send without it." });
+                return;
+            }
+
+            BeginBusy($"Reading {_context.Count} context item(s) from the solution");
+            (List<ContextFile>? files, string? error) lookup;
+            try
+            {
+                lookup = await LookUpContextAsync();
+            }
+            finally
+            {
+                EndBusy();
+            }
+            if (lookup.files is null)
+            {
+                PostMessage(new { type = "reply", text = $"[Error] {lookup.error} Nothing was sent; fix or remove it with /context remove." });
+                return;
+            }
+
+            ContextPromptResult built = ContextPrompt.Build(prompt, lookup.files, _settings.ContextBudget);
+            if (built.Prompt is null)
+            {
+                PostMessage(new { type = "reply", text = $"[Error] {built.Error} Nothing was sent." });
+                return;
+            }
+            foreach (string warning in built.Warnings)
+                PostMessage(new { type = "reply", text = $"[Warning] {warning}" });
+            if (built.Stripped.Count > 0)
+                PostMessage(new { type = "reply", text = $"Method bodies left out of {string.Join(", ", built.Stripped)} to fit the {_settings.ContextBudget:N0}-character limit." });
+
+            await HandlePromptAsync(built.Prompt, $"Sending your prompt to Copilot with {_context.Count} context item(s)");
+            _context.Clear();
+            PostContextState();
+        }
+
         private async Task HandlePromptAsync(string prompt, string busyText = "Sending your prompt to Copilot")
         {
             string markdown = await SendToCopilotAsync(prompt, busyText);
@@ -354,6 +523,7 @@ namespace Sedalyon.Bridge
             PostCopilotState();
             PostModel();
             PostSolutionState();
+            PostContextState();
             if (_startupDone)
                 return;
             _startupDone = true;
@@ -799,6 +969,12 @@ namespace Sedalyon.Bridge
                 _settings.SolutionPath = null;
                 SaveSettings();
             }
+            else if (key == "contextbudget" && int.TryParse(value.Replace(",", ""), out int budget) && budget is >= 1_000 and <= 100_000)
+            {
+                _settings.ContextBudget = budget;
+                SaveSettings();
+                PostContextState();
+            }
             else if (key == "autosetmodel" && value is "on" or "off")
             {
                 _settings.AutoSetModel = value == "on";
@@ -814,7 +990,7 @@ namespace Sedalyon.Bridge
             }
             else if (argument.Length > 0)
             {
-                PostMessage(new { type = "reply", text = "Usage: /settings autoapply on|off · /settings autosetmodel on|off · /settings solution clear (use /sln to change it)" });
+                PostMessage(new { type = "reply", text = "Usage: /settings autoapply on|off · /settings autosetmodel on|off · /settings contextbudget 1000-100000 · /settings solution clear (use /sln to change it)" });
                 return;
             }
 
@@ -834,6 +1010,7 @@ namespace Sedalyon.Bridge
                         ? " (edits that stage cleanly with no new compile errors are written right away; /undo still works)"
                         : " (edits are staged; review the diff, then /apply)")
                     + $"\nautosetmodel: {modelLine}"
+                    + $"\ncontextbudget: {_settings.ContextBudget:N0} characters (a prompt with its /context files; method bodies are left out past it)"
                     + $"\nsettings file: {SedalyonSettings.FilePath}"
                     + $"\nsnapshots: {Path.Combine(SedalyonSettings.DataRoot, "snapshots")}"
             });

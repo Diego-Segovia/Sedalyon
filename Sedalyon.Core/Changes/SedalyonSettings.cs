@@ -14,6 +14,9 @@ public sealed class SedalyonSettings
 
     public SavedModel? DefaultModel { get; set; }
 
+    /// <summary>Character limit for a prompt with its /context files.</summary>
+    public int ContextBudget { get; set; } = Context.ContextPrompt.DefaultBudget;
+
     public static string DataRoot =>
         Environment.GetEnvironmentVariable("SEDALYON_DATA") is { Length: > 0 } custom
             ? custom

@@ -24,7 +24,7 @@ public sealed record SolutionLoadResult(
 public sealed record EditTarget(string RelativePath, string FullPath, string Text, bool Exists, string? Note = null, Encoding? Encoding = null);
 
 // Roslyn 5 evaluates projects in an out-of-process BuildHost, so Microsoft.Build.Locator is not needed; the machine needs a .NET SDK.
-public sealed class SolutionWorkspaceService : IDisposable, IEditTargetResolver, ICompileChecker, IXamlChecker
+public sealed partial class SolutionWorkspaceService : IDisposable, IEditTargetResolver, ICompileChecker, IXamlChecker
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private MSBuildWorkspace? _workspace;

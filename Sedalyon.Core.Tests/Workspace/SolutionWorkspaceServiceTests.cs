@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.Text;
+using Sedalyon.Core.Context;
 using Sedalyon.Core.CSharp;
 using Sedalyon.Core.Protocol;
 using Sedalyon.Core.Workspace;
@@ -85,5 +87,35 @@ public class SolutionWorkspaceServiceTests(ITestOutputHelper output)
 
         Assert.Contains(service.CheckXaml(withHandler.Replace("x:Class=\"Sedalyon.MainWindow\"", "x:Class=\"Sedalyon.Nope\""),
             new Dictionary<string, string>()), w => w.Contains("matches no class"));
+
+        await AssertContextLookups(service);
+    }
+
+    private static async Task AssertContextLookups(SolutionWorkspaceService service)
+    {
+        ContextLookup type = await service.FindContextAsync("SnapshotStore");
+        Assert.Null(type.Error);
+        ContextFile typeFile = Assert.Single(type.Files);
+        Assert.Equal("Sedalyon.Core/Changes/SnapshotStore.cs", typeFile.RelativePath);
+        Assert.Empty(typeFile.Keep);
+
+        ContextLookup member = await service.FindContextAsync("SnapshotStore.RedoLatest");
+        Assert.Null(member.Error);
+        TextSpan kept = Assert.Single(Assert.Single(member.Files).Keep);
+        Assert.Contains("public UndoResult RedoLatest(bool force)", member.Files[0].Text.Substring(kept.Start, kept.Length));
+
+        ContextLookup qualified = await service.FindContextAsync("Sedalyon.Core.Changes.SnapshotStore.Builder");
+        Assert.Null(qualified.Error);
+
+        ContextLookup xaml = await service.FindContextAsync("MainWindow.xaml");
+        Assert.Null(xaml.Error);
+        Assert.Equal("MainWindow.xaml", Assert.Single(xaml.Files).RelativePath);
+
+        ContextLookup css = await service.FindContextAsync("Css/layout.css");
+        Assert.Equal("wwwroot/Css/layout.css", Assert.Single(css.Files).RelativePath);
+
+        Assert.Contains("has no member named Nope", (await service.FindContextAsync("SnapshotStore.Nope")).Error);
+        Assert.Contains("No file, type or member", (await service.FindContextAsync("NoSuchThing")).Error);
+        Assert.Contains("No file in the solution folder", (await service.FindContextAsync("Nope/Missing.cs")).Error);
     }
 }

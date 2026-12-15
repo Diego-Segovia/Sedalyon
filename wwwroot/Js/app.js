@@ -5,7 +5,7 @@ const COMMANDS = [
     { cmd: '/contract', desc: 'Teach Copilot the Sedalyon code-block contract (add "show" to print it)' },
     { cmd: '/raw', desc: 'Show the last Copilot reply as raw markdown, unrendered' },
     { cmd: '/sln', desc: 'Pick a .sln, .slnx or .csproj to load into Roslyn ("folder" to pick a folder, or type a path)' },
-    { cmd: '/context', desc: 'Attach C# files or symbols to the next Copilot prompt' },
+    { cmd: '/context', desc: 'Attach a file, type or Type.Member to your next prompt; "remove N", "clear", or nothing to list' },
     { cmd: '/diff', desc: 'Show the staged changes as diffs, with Approve/Reject per file' },
     { cmd: '/apply', desc: 'Write approved changes to disk (a snapshot is kept for /undo)' },
     { cmd: '/approve', desc: 'Approve a staged file, or "all"' },
@@ -324,6 +324,52 @@ function appendEditSummary(blocks, problems) {
 
 const fileCards = new Map();
 
+function renderContextBar(items, budget) {
+    const bar = document.getElementById('contextBar');
+    bar.replaceChildren();
+    bar.hidden = items.length === 0;
+    if (items.length === 0) return;
+
+    const title = document.createElement('span');
+    title.className = 'context-title';
+    title.textContent = 'Context';
+    bar.appendChild(title);
+
+    items.forEach((item, i) => {
+        const chip = document.createElement('span');
+        chip.className = 'context-chip';
+        chip.title = `${item.chars.toLocaleString()} chars`;
+
+        const label = document.createElement('span');
+        label.textContent = item.label;
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'context-remove';
+        remove.textContent = '×';
+        remove.title = 'Remove from the context';
+        remove.addEventListener('click', () => runCommand(`/context remove ${i + 1}`));
+
+        chip.append(label, remove);
+        bar.appendChild(chip);
+    });
+
+    // Files shared by two items count twice here; the host's limit check counts them once.
+    const total = items.reduce((sum, item) => sum + item.chars, 0);
+    const size = document.createElement('span');
+    size.className = 'context-size' + (total > budget ? ' is-over' : '');
+    size.textContent = `${total.toLocaleString()} / ${budget.toLocaleString()} chars`;
+    size.title = total > budget ? 'Over the limit: method bodies will be left out' : '';
+    bar.appendChild(size);
+
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'context-clear';
+    clear.textContent = 'clear';
+    clear.addEventListener('click', () => runCommand('/context clear'));
+    bar.appendChild(clear);
+}
+
 function runCommand(text) {
     appendMessage(text, 'user');
     sendToHost({ type: 'prompt', text });
@@ -451,6 +497,10 @@ onHostMessage((msg) => {
 
         case 'copilot':
             setIndicator('copilotStatus', msg.state, COPILOT_LABELS[msg.state] ?? msg.state, msg.detail);
+            break;
+
+        case 'context':
+            renderContextBar(msg.items ?? [], msg.budget);
             break;
 
         case 'model':
