@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        if: matrix.arch == 'x64'
+        run: dotnet test Sedalyon.Core.Tests/Sedalyon.Core.Tests.csproj -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          dotnet publish Sedalyon.csproj -c Release `
+            -p:Platform=${{ matrix.arch }} -r win-${{ matrix.arch }} `
+            -p:Version=$version -p:PublishDir="$pwd\out\Sedalyon\"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The asset name has no version in it so the site's /releases/latest/download/ link never changes.
+          Compress-Archive -Path out\Sedalyon -DestinationPath Sedalyon-win-${{ matrix.arch }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sedalyon-win-${{ matrix.arch }}
+          path: Sedalyon-win-${{ matrix.arch }}.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          [[ "$TAG" == *-* ]] && prerelease="--prerelease"
+          gh release create "$TAG" Sedalyon-win-*.zip \
+            --repo "${{ github.repository }}" \
+            --title "Sedalyon ${TAG#v}" \
+            --generate-notes --verify-tag $prerelease

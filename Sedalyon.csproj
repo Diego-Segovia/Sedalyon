@@ -4,6 +4,7 @@
 		<TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
 		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
 		<RootNamespace>Sedalyon2</RootNamespace>
+		<Version>1.0.0</Version>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
 		<ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
 		<Platforms>x86;x64;ARM64</Platforms>
@@ -58,9 +59,9 @@
     <PropertyGroup> above to opt out.
   -->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
-		<PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
-		<PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" />
 	</ItemGroup>
 
 	<!--

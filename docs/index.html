@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sedalyon</title>
+<meta name="description" content="Apply Microsoft 365 Copilot's code suggestions straight into your .NET solution.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #1b1b22;
+    --bg-elevated: #22222b;
+    --border: #4a4a57;
+    --border-subtle: #2e2e38;
+    --text: #e2e2e9;
+    --text-muted: #8b8b9e;
+    --accent: #d97757;
+    --mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 72px 24px 48px; }
+  header { text-align: center; }
+  header img { width: 96px; height: 96px; }
+  h1 { font-family: var(--mono); font-size: 2.6rem; margin: 12px 0 4px; letter-spacing: -0.02em; }
+  .tagline { color: var(--text-muted); font-size: 1.15rem; margin: 0 auto 32px; max-width: 560px; }
+
+  .download { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #1b1b22;
+    font-weight: 600;
+    font-size: 1.1rem;
+    text-decoration: none;
+    padding: 14px 32px;
+    border-radius: 8px;
+    transition: filter 0.15s;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .meta { color: var(--text-muted); font-size: 0.9rem; }
+  .meta a { color: var(--text); }
+
+  section { margin-top: 56px; }
+  h2 { font-family: var(--mono); font-size: 1.1rem; color: var(--accent); margin: 0 0 12px; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 1rem; }
+  .card p { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+  ol, ul { padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  code { font-family: var(--mono); background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 4px; padding: 1px 6px; font-size: 0.9em; }
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 0.9rem; text-align: center; }
+  footer a { color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.svg" alt="">
+    <h1>Sedalyon</h1>
+    <p class="tagline">Apply Microsoft 365 Copilot's code suggestions straight into your .NET solution, with a diff to review before anything is written to disk.</p>
+
+    <div class="download">
+      <a class="btn" href="https://github.com/Diego-Segovia/Sedalyon/releases/latest/download/Sedalyon-win-x64.zip">Download for Windows</a>
+      <span class="meta"><span id="version">Latest release</span> · x64 ·
+        <a href="https://github.com/Diego-Segovia/Sedalyon/releases/latest/download/Sedalyon-win-arm64.zip">ARM64</a> ·
+        <a href="https://github.com/Diego-Segovia/Sedalyon/releases">All releases</a></span>
+    </div>
+  </header>
+
+  <section>
+    <h2>What it does</h2>
+    <div class="features">
+      <div class="card">
+        <h3>Copilot, in a terminal</h3>
+        <p>Chat with Copilot from a keyboard-driven terminal UI, with your solution's code available as context.</p>
+      </div>
+      <div class="card">
+        <h3>Roslyn merges</h3>
+        <p>C# changes are merged member by member, and XAML and other files are edited with search/replace.</p>
+      </div>
+      <div class="card">
+        <h3>Review, then apply</h3>
+        <p>Edits are staged and compile-checked. You can view the diff, approve or reject each one, and undo what you applied.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Install</h2>
+    <ol>
+      <li>Download the zip and extract it anywhere.</li>
+      <li>Run <code>Sedalyon.exe</code> from the extracted <code>Sedalyon</code> folder.</li>
+      <li>If Windows shows "Windows protected your PC", click <strong>More info</strong> and then <strong>Run anyway</strong>. This appears because the app isn't code-signed yet.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Requirements</h2>
+    <ul>
+      <li>Windows 10 (version 1809 or later) or Windows 11</li>
+      <li><a href="https://dotnet.microsoft.com/download" style="color: var(--text)">.NET SDK</a>, which Sedalyon uses to load your solutions</li>
+      <li>Microsoft Edge WebView2 Runtime (included with Windows 11 and up-to-date Windows 10)</li>
+      <li>A Microsoft 365 Copilot account</li>
+    </ul>
+  </section>
+
+  <footer>
+    <a href="https://github.com/Diego-Segovia/Sedalyon">Source on GitHub</a>
+  </footer>
+</main>
+<script>
+  fetch('https://api.github.com/repos/Diego-Segovia/Sedalyon/releases/latest')
+    .then(r => r.ok ? r.json() : null)
+    .then(release => {
+      if (release && release.tag_name)
+        document.getElementById('version').textContent = release.tag_name;
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
