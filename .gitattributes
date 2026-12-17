@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# Raw string literals take the file's line endings, and the contract's length limit and the tests' "\n" searches assume LF.
+*.cs text eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #
